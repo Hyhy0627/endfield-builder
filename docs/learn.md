@@ -294,3 +294,39 @@ Tự trả lời thành lời (không nhìn code); câu nào ngập ngừng thì
 **Kiểm thử và tự thực hiện.** [test_errors.py](../backend/tests/api/test_errors.py) dùng `httpx.ASGITransport(..., raise_app_exceptions=False)` để quan sát response 500 thay vì ném lại exception vào test. Dependency override gây lỗi có kiểm soát và được khôi phục trong `finally`, tránh ảnh hưởng test sau. Route validation thử nghiệm nằm trong app riêng của test, không thêm endpoint sản phẩm. 12 ca mới và 3 test API cũ đạt; 8 test Node đạt. Toàn bộ backend có 3 test DB thất bại do môi trường, không bị xóa, sửa hay đánh dấu skip.
 
 Bài tập: tự viết lại handler 404 và test so sánh đúng ba khóa JSON; giải thích vì sao chỉ thêm `responses` không thay đổi runtime; dự đoán HTTP 500 khi `get_session` ném `RuntimeError` khác lỗi `SQLAlchemyError` ở `code` nào; giải thích vì sao phải giữ `Allow` khi đổi body 405. Chạy `pytest tests/api -q` trong backend để tự kiểm chứng. Liên hệ `docs/quy_tac.md` — Giai đoạn 4: FastAPI và Giai đoạn 10: Docker, kiểm thử và triển khai.
+
+## 9. Kiểm chứng độ bền volume PostgreSQL và kết nối qua Docker Compose — mục 1.3 (2026-12-21)
+
+**Kiến thức / chủ đề kỹ thuật:** Vòng đời container vs named volume (`pgdata`), kiểm chứng giữ dữ liệu qua chu kỳ `down`/`up`, cách viết integration test kết nối PostgreSQL qua biến môi trường mà không phá trạng thái container đang chạy.
+
+**Kiến thức cần biết trước:** Docker Compose (`up -d --wait`, `down`, `down -v`, `volume ls`), biến môi trường PowerShell (`$env:...`), SQLAlchemy `create_engine(..., poolclass=NullPool)` và transaction `engine.begin()` vs `engine.connect()`.
+
+**So sánh cũ vs mới:**
+- **Cách cũ (trước mục 1.3):** Dự án đã có `docker-compose.yml` và `.env.example`, nhưng chưa chạy kiểm chứng thực tế trên Docker engine, chưa chứng minh dữ liệu sống sót qua chu kỳ `down` → `up`, chưa có file test riêng khóa hợp đồng Compose/env và `README.md` chỉ nhắc tránh `down -v` chứ chưa có khối lệnh rõ cách xóa volume thử nghiệm. Kết quả là 3 test tích hợp DB (`test_database.py`, `test_migrations.py`, `test_health_recovery.py`) trước đó bị fail khi Docker chưa chạy.
+- **Cách mới (sau mục 1.3):**
+  1. [README.md](../README.md) bổ sung mục lệnh rõ ràng để xóa volume thử nghiệm (`docker compose down -v` + `docker volume ls --filter name=a9e`).
+  2. [test_postgres_compose.py](../backend/tests/integration/test_postgres_compose.py) khóa tự động 3 khía cạnh: hợp đồng `docker-compose.yml` & `.env.example`, kết nối PostgreSQL >= 17 qua biến môi trường, và xác nhận dữ liệu `COMMIT` trong transaction đọc lại được từ kết nối hoàn toàn mới trên schema riêng tự dọn sạch.
+  3. Kiểm chứng trực tiếp với Docker Desktop thật: ghi dòng đánh dấu vào `pgdata` → `docker compose down` (container mất, volume `a9e_pgdata` còn) → `docker compose up -d --wait` (đọc lại đúng dòng đánh dấu) → chạy đạt toàn bộ `21/21` test backend (gồm cả 3 test DB cũ + 3 test mới) → dọn sạch volume tạm bằng `docker compose down -v`.
+
+**Bản chất và nguyên lý hoạt động:**
+- **Vì sao `test_postgres_compose.py` KHÔNG gọi `docker compose down` bên trong `pytest`?** Nếu một test trong `pytest` tự tắt container Docker, nó sẽ làm hỏng các test chạy song song hoặc tắt DB phát triển đang mở, đồng thời không chạy được trong môi trường CI dùng PostgreSQL service container (không có Docker-in-Docker). Do đó ta tách rõ: `pytest` kiểm tra hợp đồng file cấu hình + kết nối env + độ bền commit giữa các kết nối (`with engine.begin()` tự `COMMIT` khi thoát block, khác với `with engine.connect()` tự `ROLLBACK`); còn kiểm chứng vòng đời `down`/`up`/`down -v` chạy ở tầng vận hành Docker Compose.
+- **Vì sao sau khi chạy kiểm chứng tự động nên dọn bằng `docker compose down -v`?** Image `postgres:17-alpine` chỉ áp dụng `POSTGRES_PASSWORD` ở **lần khởi tạo volume đầu tiên** (khi thư mục `/var/lib/postgresql/data` trống). Nếu để lại volume `a9e_pgdata` tạo bằng mật khẩu tạm, lần sau người dùng bật Docker với mật khẩu riêng sẽ bị PostgreSQL từ chối xác thực.
+
+**File và đoạn code liên quan:**
+- [docker-compose.yml](../docker-compose.yml) và [.env.example](../.env.example)
+- [README.md](../README.md) — mục `Dừng và chạy lại` và `Xóa volume thử nghiệm khi cần dựng lại DB trống`
+- [backend/tests/integration/test_postgres_compose.py](../backend/tests/integration/test_postgres_compose.py) — 3 ca test hợp đồng Compose, kết nối env và độ bền dữ liệu giữa các kết nối
+
+**Lợi ích thực tế và đánh đổi / giới hạn:**
+- **Lợi ích:** Toàn bộ lưới an toàn backend (`21/21` test) đã xanh thật trên PostgreSQL 17; bảo vệ chống vô tình sửa hỏng cấu hình bảo mật (lộ cổng `0.0.0.0` hoặc hardcode `POSTGRES_PASSWORD`).
+- **Đánh đổi / giới hạn:** Các test trong `tests/integration/` vẫn yêu cầu Docker Desktop đang chạy và có biến `POSTGRES_PASSWORD` khớp volume hiện hành; kiểm chứng cài đặt trên máy sạch từ đầu thuộc phạm vi mục `1.10`.
+
+**Lỗi thường gặp cần tránh:**
+- Đổi `$env:POSTGRES_PASSWORD` nhưng quên rằng volume `a9e_pgdata` cũ vẫn giữ mật khẩu của lần khởi tạo đầu tiên → gặp lỗi `password authentication failed` (cần dùng đúng mật khẩu cũ, hoặc trên DB thử nghiệm thì chạy `docker compose down -v`).
+- Dùng `engine.connect()` mà không `commit()` rồi kỳ vọng kết nối khác đọc được dữ liệu (phải dùng `engine.begin()` hoặc `connection.commit()`).
+- Truyền chuỗi SQL có nhiều dấu nháy đơn lồng trong `sh -c '...'` trên Windows PowerShell dễ lỗi tách tham số; nên pipe SQL qua stdin vào `docker compose exec -T db psql -v ON_ERROR_STOP=1 ...`.
+
+**Tự kiểm tra:**
+1. Phân biệt `with engine.connect() as conn:` với `with engine.begin() as conn:` trong SQLAlchemy 2.0.
+2. Giải thích vì sao `test_compose_and_env_example_contract` phải kiểm tra cả `POSTGRES_PASSWORD=` không xuất hiện trong `docker-compose.yml` lẫn `POSTGRES_PASSWORD` rỗng trong `.env.example`.
+3. Tự chạy vòng `docker compose up -d --wait` → tạo 1 bảng tạm → `docker compose down` → `docker compose up -d --wait` → `SELECT` lại → `pytest -v tests/integration/test_postgres_compose.py` để xác nhận trực tiếp. Liên hệ `docs/quy_tac.md` — Giai đoạn 5, Giai đoạn 6 và Giai đoạn 10.

@@ -69,7 +69,18 @@ docker compose down
 Remove-Item Env:POSTGRES_PASSWORD -ErrorAction SilentlyContinue
 ```
 
-Volume `pgdata` giữ dữ liệu sau khi dừng. Thay đổi biến khởi tạo không đổi thông tin đăng nhập trong database đã có. Tránh dùng `down -v` nếu cần giữ dữ liệu.
+Volume `pgdata` giữ dữ liệu sau khi dừng. Khi chạy lại `docker compose up -d --wait` cùng mật khẩu cũ, dữ liệu đã ghi trong `pgdata` vẫn còn nguyên. Thay đổi biến khởi tạo không đổi thông tin đăng nhập trong database đã có.
+
+### Xóa volume thử nghiệm khi cần dựng lại DB trống
+
+Chỉ chạy lệnh sau trên môi trường thử nghiệm khi muốn xóa sạch toàn bộ dữ liệu trong volume `pgdata` và khởi tạo lại từ đầu:
+
+```powershell
+docker compose down -v
+docker volume ls --filter name=a9e
+```
+
+Lệnh `-v` xóa cả named volume `pgdata`; tránh dùng lệnh này nếu cần giữ dữ liệu hiện có.
 
 ## Tài liệu dự án
 

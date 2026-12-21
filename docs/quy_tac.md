@@ -1122,15 +1122,15 @@ Cập nhật bảng này khi có thay đổi trạng thái đáng kể. Không �
 
 | Hạng mục | Trạng thái | Ghi chú |
 |---|---|---|
-| Frontend Next.js | Chưa xác minh | Đối chiếu source code thực tế |
-| Backend FastAPI | Đã xác minh hợp đồng lỗi 1.6 bằng giả lập (2026-12-21) | 15/15 test API đạt: 404/422/500, lỗi DB, Health và OpenAPI; DB thật chưa đạt do môi trường |
-| PostgreSQL schema | Chưa xác minh | Kiểm tra migration |
-| SQLAlchemy / Alembic | Chưa xác minh | Kiểm tra model và revision |
-| Team scoring engine | Chưa xác minh | Kiểm tra logic và test |
-| AI explanation | Chưa xác minh | Kiểm tra tích hợp và validation |
+| Frontend Next.js | Một phần (2026-12-21) | 8/8 test Node (`api.test.mjs`) đạt; trang chủ trạng thái đã triển khai |
+| Backend FastAPI | Đã xác minh (2026-12-21) | 15/15 test API và 6/6 test tích hợp DB đạt (Health 200/503 tự phục hồi trên PostgreSQL thật, hợp đồng lỗi 1.6) |
+| PostgreSQL schema | Đã xác minh baseline (2026-12-21) | `alembic upgrade head` đạt revision gốc `3d165599b720`; chưa có bảng nghiệp vụ Phase 2 |
+| SQLAlchemy / Alembic | Đã xác minh (2026-12-21) | `test_database.py` (vòng đời session) và `test_migrations.py` (upgrade/downgrade/upgrade trên schema cô lập) đạt |
+| Team scoring engine | Chưa xác minh | Chưa triển khai (thuộc Phase 4) |
+| AI explanation | Chưa xác minh | Chưa triển khai (thuộc Phase 6) |
 | Official data adapter | Interface theo thiết kế ban đầu | Không giả định endpoint chính thức |
-| Docker | Chưa xác minh | Kiểm tra cấu hình và khả năng khởi chạy |
-| Automated tests | Một phần (2026-12-21) | Backend: 15 đạt, 3 test tích hợp DB thất bại vì PostgreSQL/Docker chưa chạy; frontend Node: 8/8 đạt; không sửa hoặc bỏ qua test cũ |
+| Docker | Đã xác minh (2026-12-21) | PostgreSQL 17 `healthy` trên `127.0.0.1:5432`, giữ dữ liệu qua `down`/`up` với volume `pgdata` và xóa sạch bằng `down -v` |
+| Automated tests | Đạt (2026-12-21) | Backend: `21/21` đạt (15 API + 6 tích hợp DB, 0 lỗi, 0 bỏ qua); Frontend Node: `8/8` đạt |
 
 ---
 

@@ -1,6 +1,69 @@
-# Nhật ký thay đổi và học hệ thống
+# Nhật ký thay đổi mã nguồn
 
-Đọc mục mới nhất trước. Để xem hệ thống đã thay đổi thế nào, mở từng liên kết mã nguồn rồi làm bài tự kiểm tra. [Backlog v3](endfield_ai_team_builder_v3.md#backlog) ghi việc cần làm. Nhật ký này giải thích những gì đã thay đổi và cách kiểm chứng.
+Đọc mục mới nhất trước. Quy chuẩn và mẫu ghi nhật ký xem tại [docs/quy_tac.md](quy_tac.md#phan-2-nhat-ky). [Backlog v3](endfield_ai_team_builder_v3.md#backlog) ghi việc cần làm. Chỉ ghi khi có thay đổi code (mã nguồn, cấu hình chạy, database, API, test); không cần ghi cho thay đổi riêng file `.md`.
+
+## [2026-12-21] — Mục 1.3: PostgreSQL qua Docker Compose
+
+- **Phiên bản/Commit:** Chưa có tại thời điểm ghi; tra commit chứa mục nhật ký này trên nhánh `develop`.
+- **Trạng thái:** Hoàn thành
+- **Mức độ ảnh hưởng:** MEDIUM
+- **Phạm vi:** Database / DevOps / Backend / Docs
+- **Loại thay đổi:** ADD / MODIFY
+
+### 1. Mục tiêu
+Hoàn tất toàn bộ tiêu chí nghiệm thu mục `1.3` (PostgreSQL qua Docker Compose): bổ sung hướng dẫn rõ lệnh xóa volume thử nghiệm (`docker compose down -v`), bổ sung file test tích hợp riêng cho hợp đồng cấu hình + kết nối qua biến môi trường + độ bền dữ liệu, kiểm chứng thực tế giữ dữ liệu qua chu kỳ `down`/`up` với volume `pgdata` thật, và chạy lại toàn bộ 3 test tích hợp DB cũ cùng bộ test backend/frontend.
+
+### 2. Chi tiết thay đổi
+
+| Loại | File / Thành phần | Nội dung trước | Nội dung sau |
+|---|---|---|---|
+| ADD | `backend/tests/integration/test_postgres_compose.py` | Chưa có file test riêng cho mục 1.3 | Thêm 3 ca test: kiểm tra hợp đồng `docker-compose.yml` + `.env.example` (image PostgreSQL 17, bind `127.0.0.1`, volume `pgdata`, healthcheck `pg_isready`, `POSTGRES_PASSWORD` không hardcode), kiểm tra kết nối qua biến môi trường (`current_database`, `current_user`, version >= 17), và kiểm tra dữ liệu đã commit bền vững giữa các kết nối trên schema riêng tự dọn sạch. |
+| MODIFY | `README.md` (mục `Dừng và chạy lại`) | Chỉ nhắc tránh dùng `down -v`, chưa có khối lệnh rõ hướng dẫn xóa volume thử nghiệm khi cần | Bổ sung mục con `Xóa volume thử nghiệm khi cần dựng lại DB trống` kèm lệnh `docker compose down -v` và `docker volume ls --filter name=a9e`. |
+| MODIFY | `docs/endfield_ai_team_builder_v3.md` | Mục 1.3 ở trạng thái `[ ]`, Phase 1 có 6 mục đạt | Đánh dấu `[x]` mục 1.3 kèm ngày `2026-12-21` và bằng chứng thực tế; cập nhật tổng quan Phase 1 lên 7 mục đạt. |
+| MODIFY | `docs/learn.md` | Có 8 mục kiến thức (tới mục 1.6) | Bổ sung mục 9 giải thích chi tiết cơ chế volume `pgdata`, phân tách test tự động với chu kỳ `down`/`up` và so sánh cũ vs mới cho mục 1.3. |
+| MODIFY | `docs/quy_tac.md` | Bảng tổng quan mục 10 để `Docker`, `PostgreSQL schema`, `SQLAlchemy / Alembic` là `Chưa xác minh` và `Automated tests` là `Một phần` | Cập nhật trạng thái đã xác minh thực tế cho `Backend FastAPI`, `PostgreSQL schema`, `SQLAlchemy / Alembic`, `Docker` và `Automated tests` (`21/21` backend, `8/8` Node). |
+| MODIFY | `docs/update.md` | Mục mới nhất là 1.6 | Thêm mục nhật ký `[2026-12-21]` cho mục 1.3. |
+
+### 3. Tác động kỹ thuật
+- Frontend: Không ảnh hưởng mã nguồn; `node --test frontend/src/lib/api.test.mjs` vẫn đạt `8/8`.
+- Backend/API: Không thay đổi route, schema hay handler; toàn bộ 15 test API đạt và 6 test tích hợp DB đạt (`21/21`).
+- Database/migration: Không thêm/sửa bảng ứng dụng hay revision mới; đã chạy thực tế `alembic upgrade head` đạt `3d165599b720 (head)` và `test_migrations.py` xác nhận nâng/hạ 2 chiều trên schema cô lập. Đã kiểm chứng bảng tạm `_verify_1_3_volume` giữ nguyên dòng dữ liệu qua `docker compose down` -> `docker compose up -d --wait`, sau đó xóa bảng tạm và xóa sạch volume thử nghiệm bằng `docker compose down -v`.
+- Thuật toán/AI: Không ảnh hưởng.
+- Nguồn dữ liệu: Không ảnh hưởng.
+- Cấu hình/deployment: Giữ nguyên `docker-compose.yml` và `.env.example` đã đạt chuẩn (`docker compose config --quiet` OK); không tạo `.env`, không lưu mật khẩu vào file hay log (mật khẩu tạm chỉ tồn tại trong bộ nhớ phiên chạy và đã gỡ).
+- Tương thích ngược: Hoàn toàn tương thích ngược.
+
+### 4. File bị ảnh hưởng
+- `backend/tests/integration/test_postgres_compose.py`
+- `README.md`
+- `docs/endfield_ai_team_builder_v3.md`
+- `docs/learn.md`
+- `docs/quy_tac.md`
+- `docs/update.md`
+
+### 5. Kiểm thử và xác minh
+- Lệnh đã chạy (dùng mật khẩu tạm trong bộ nhớ phiên PowerShell, gỡ sau khi xong):
+  - `docker compose config --quiet` → **OK**.
+  - `docker compose up -d --wait` & `docker compose ps` → `a9e-db-1` (`postgres:17-alpine`) trạng thái `Up 5 seconds (healthy)`, cổng `127.0.0.1:5432->5432/tcp`.
+  - Chu kỳ giữ dữ liệu volume `pgdata`: tạo `_verify_1_3_volume`, `INSERT` giá trị `persisted-across-restart` → `docker compose down` (volume `a9e_pgdata` còn nguyên) → `docker compose up -d --wait` → truy vấn trả về đúng `persisted-across-restart` → `DROP TABLE _verify_1_3_volume`.
+  - `alembic upgrade head` & `alembic current` → `3d165599b720 (head)`.
+  - `pytest -v tests/integration/test_postgres_compose.py` → **3 passed in 0.73s**.
+  - `pytest -v tests/integration/test_database.py tests/integration/test_migrations.py tests/integration/test_health_recovery.py` → **3 passed in 1.10s**.
+  - `pytest -v` (toàn bộ backend) → **21 passed in 1.12s** (0 failed, 0 skipped).
+  - `node --test frontend/src/lib/api.test.mjs` → **8 passed** (0 failed, 0 skipped; còn cảnh báo `MODULE_TYPELESS_PACKAGE_JSON` có sẵn).
+  - `docker compose down -v` & `docker volume ls --filter name=a9e` → volume `a9e_pgdata` đã xóa sạch (tránh lưu lại mật khẩu tạm trong volume cục bộ).
+- Nội dung chưa kiểm chứng: Không chạy `npm run build`/`npm run lint` frontend vì không sửa mã frontend; chưa dựng trên máy sạch khác (thuộc phạm vi mục `1.10`).
+
+### 6. Rủi ro và lưu ý
+- Sau khi hoàn tất kiểm chứng, volume thử nghiệm `a9e_pgdata` đã được dọn bằng `docker compose down -v` để người vận hành tự khởi tạo bằng mật khẩu riêng khi dùng thực tế.
+- Giữ nguyên các thay đổi cục bộ ngoài phạm vi mục `1.3` (`.gitignore`, `AGENTS.md`, `.agents/`, các file cũ đã xóa cục bộ) và không đưa vào commit chức năng này.
+
+### 7. Tài liệu học liên quan
+- `docs/quy_tac.md` — Giai đoạn 5: Database & SQL; Giai đoạn 6: SQLAlchemy 2 và Alembic; Giai đoạn 10: Docker, kiểm thử và triển khai.
+- `docs/learn.md` — Mục 1 (Docker Compose & PostgreSQL) và Mục 9 (Kiểm chứng độ bền volume PostgreSQL và kết nối qua Docker Compose — mục 1.3).
+
+### 8. Việc còn lại
+- [ ] Tiếp tục dứt điểm các mục còn mở của Phase 1 (`1.1`, `1.2` người phụ trách duyệt D1, `1.10`) hoặc chuyển sang `B.1` / `2.1` theo lựa chọn của người phụ trách.
 
 ## [2026-12-21] — Mục 1.6: Định dạng lỗi JSON thống nhất
 
@@ -132,13 +195,3 @@ Chạy `node --test frontend/src/lib/api.test.mjs`. Mở [các test](../frontend
 **Kết quả.** Đã chạy lại 8/8 test Node thành công. Node 24.19.0 cảnh báo nhận diện ES module nhưng vẫn import được TypeScript. Các test này kiểm tra cách giao diện hiểu phản hồi giả lập. Để xem cách kiểm tra với PostgreSQL thật, đọc [test phục hồi](../backend/tests/integration/test_health_recovery.py). Lần thay đổi tài liệu này không chạy lại PostgreSQL hay toàn bộ backend.
 
 **Giới hạn.** `SELECT 1` chứng minh DB trả lời truy vấn đơn giản. Nó chưa chứng minh đã có bảng nhân vật, dữ liệu hợp lệ hay migration mới nhất. [Test Alembic](../backend/tests/integration/test_migrations.py) kiểm tra riêng việc nâng và hạ phiên bản.
-
-## Mẫu cho lần cập nhật tiếp theo
-
-Thêm mục mới ngay sau đoạn giới thiệu. Mỗi mục nên giúp người đọc trả lời được các câu hỏi sau.
-
-- **Ngày, mã backlog và tên thay đổi** — Người dùng thấy gì khác trước?
-- **Lý do** — Vấn đề nào khiến ta cần thay đổi?
-- **Luồng xử lý** — Dữ liệu đi từ đâu, qua hàm và file nào, kết quả trả về ở đâu? Gắn liên kết tương đối đến mã nguồn.
-- **Tự kiểm tra** — Dự đoán trước, chạy một lệnh hoặc thao tác an toàn, đối chiếu với kết quả mong đợi.
-- **Bằng chứng và giới hạn** — Đã chạy gì, kết quả thực tế, trường hợp lỗi và phần chưa kiểm tra? Dẫn tới commit khi đã có mã.
