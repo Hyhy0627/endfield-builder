@@ -14,7 +14,58 @@
 | AI explanation | Chưa xác minh | Chưa triển khai (thuộc Phase 6) |
 | Official data adapter | Đã chốt D1 (2026-12-21): chưa triển khai có chủ đích | MVP dùng dữ liệu mẫu (`is_sample = true`); nguồn chính thức chỉ đối chiếu, không nhập catalog thật hay đồng bộ tài khoản và không giả định endpoint |
 | Docker | Đã xác minh (2026-12-21) | PostgreSQL 17 `healthy` trên `127.0.0.1:5432`, giữ dữ liệu qua `down`/`up` với volume `pgdata` và xóa sạch bằng `down -v` |
-| Automated tests | Đạt (2026-12-21) | Backend: `27/27` đạt (6 unit + 15 API + 6 tích hợp DB); Frontend Node: `8/8` đạt; Playwright E2E Phase 1: `5/5` đạt trên môi trường cô lập |
+| Automated tests | Đạt (2026-12-21) | Backend: `27/27` đạt (6 unit + 15 API + 6 tích hợp DB); Frontend Node: `8/8` đạt; Playwright E2E Phase 1: `5/5` đạt ở cả 2 chế độ `test:e2e` (ngầm) và `test:e2e:headed` (mở trình duyệt kèm `slowMo: 500ms`) |
+
+## [2026-12-21] — Tách 2 chế độ chạy E2E Playwright (`test:e2e` ngầm và `test:e2e:headed` mở trình duyệt)
+
+- **Phiên bản/Commit:** Chưa có tại thời điểm ghi; tra commit chứa mục nhật ký này trên nhánh `develop`.
+- **Trạng thái:** Hoàn thành
+- **Mức độ ảnh hưởng:** LOW
+- **Phạm vi:** Frontend / DevOps / Docs
+- **Loại thay đổi:** MODIFY / CONFIG
+
+### 1. Mục tiêu
+Cho phép người phát triển chọn tách biệt 1 trong 2 chế độ khi chạy E2E Phase 1: chạy ngầm nhanh (`npm run test:e2e`) hoặc mở cửa sổ Chromium trực tiếp có làm chậm thao tác (`npm run test:e2e:headed`, `slowMo: 500ms`) để quan sát rõ từng bước bấm nút và chuyển trạng thái UI.
+
+### 2. Chi tiết thay đổi
+
+| Loại | File / Thành phần | Nội dung trước | Nội dung sau |
+|---|---|---|---|
+| CONFIG / MODIFY | `frontend/playwright.config.ts` | Chỉ có 1 project `chromium` với `headless: true`, không có `slowMo`. | Tách thành 2 project rõ ràng: `chromium` (`headless: true`, không làm chậm) và `chromium-headed` (`headless: false`, `launchOptions: { slowMo: 500 }`) để hoạt động nhất quán trên mọi worker process và hệ điều hành. |
+| CONFIG / MODIFY | `frontend/package.json` | Chỉ có 1 script `"test:e2e": "playwright test"`. | Cập nhật `"test:e2e": "playwright test --project=chromium"` và bổ sung `"test:e2e:headed": "playwright test --project=chromium-headed"`. |
+| MODIFY | `docs/learn.md` | Mục 12 mới mô tả cấu hình 1 project `chromium`. | Bổ sung so sánh cũ vs mới về tách project `chromium` / `chromium-headed` và lý do không đọc `process.argv` trực tiếp trong worker Playwright. |
+| MODIFY | `docs/update.md` | Chưa có mục ghi nhận lần tách 2 chế độ E2E. | Cập nhật bảng tổng quan và thêm mục nhật ký này. |
+
+### 3. Tác động kỹ thuật
+- Frontend: Chỉ thay đổi cấu hình Playwright và script npm; không sửa mã ứng dụng hay thêm dependency mới.
+- Backend/API, Database/migration, Thuật toán/AI, Nguồn dữ liệu: Không ảnh hưởng.
+- Cấu hình/deployment: Không thêm biến môi trường; lưu ý chạy trực tiếp `npx playwright test` mà không truyền `--project` sẽ chạy cả 2 project — dùng `npm run test:e2e` hoặc `npm run test:e2e:headed` để chọn đúng 1 chế độ.
+- Tương thích ngược: `npm run test:e2e` giữ nguyên hành vi chạy ngầm 5 ca; bổ sung `npm run test:e2e:headed` để xem trực tiếp.
+
+### 4. File bị ảnh hưởng
+- `frontend/playwright.config.ts`
+- `frontend/package.json`
+- `docs/learn.md`
+- `docs/update.md`
+
+### 5. Kiểm thử và xác minh
+- `npm run lint` (trong `frontend/`): **đạt** (0 lỗi).
+- `npm run build` (trong `frontend/`): **đạt** (Next.js 16.5.3 Turbopack + TypeScript).
+- `node --test src/lib/api.test.mjs` (trong `frontend/`): **8 passed** (0 failed, 0 skipped).
+- `npm run test:e2e` (`--project=chromium`): **5 passed (22.0s)** (0 failed, 0 skipped).
+- `npm run test:e2e:headed` (`--project=chromium-headed`, `slowMo: 500ms`): **5 passed (23.8s)** (0 failed, 0 skipped; thời gian thao tác UI tăng đúng theo `slowMo`, ví dụ ca 2 từ `1.0s` → `2.0s`, ca 5 từ `242ms` → `659ms`).
+- Kiểm tra dọn dẹp `a9e-e2e`: `0` container, `0` volume, `0` network còn sót lại.
+- Nội dung chưa kiểm chứng: Không chạy lại backend `pytest` vì không thay đổi mã backend.
+
+### 6. Rủi ro và lưu ý
+- Giữ nguyên thay đổi `.md` cục bộ ngoài phạm vi trong `AGENTS.md` và `README.md`, không đưa vào commit chức năng này.
+
+### 7. Tài liệu học liên quan
+- `docs/quy_tac.md` — Giai đoạn 10: Kiểm thử End-to-End.
+- `docs/learn.md` — Mục 12 (cập nhật tách project `chromium` vs `chromium-headed`).
+
+### 8. Việc còn lại
+- [ ] Cập nhật thêm dòng lệnh `npm run test:e2e:headed` vào `README.md` khi người phụ trách muốn gom cùng thay đổi tài liệu `README.md`.
 
 ## [2026-12-21] — Bộ kiểm thử E2E nghiệm thu Phase 1 bằng Playwright trên môi trường cô lập
 

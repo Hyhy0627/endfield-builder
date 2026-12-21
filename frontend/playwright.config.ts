@@ -11,13 +11,25 @@ export default defineConfig({
   },
   reporter: "list",
   use: {
-    headless: true,
     trace: "retain-on-failure",
   },
   projects: [
     {
       name: "chromium",
-      use: { ...devices["Desktop Chrome"] },
+      use: {
+        ...devices["Desktop Chrome"],
+        headless: true,
+      },
+    },
+    {
+      name: "chromium-headed",
+      use: {
+        ...devices["Desktop Chrome"],
+        headless: false,
+        launchOptions: {
+          slowMo: 500,
+        },
+      },
     },
   ],
 });
