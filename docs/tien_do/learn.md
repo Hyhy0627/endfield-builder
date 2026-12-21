@@ -446,3 +446,13 @@ Bài tập: tự viết lại handler 404 và test so sánh đúng ba khóa JSON
 1. Giải thích vì sao chạy `docker compose -p a9e-e2e down -v` không xóa mất volume `a9e_pgdata` của môi trường dev.
 2. Giải thích cách ca test 2 trong [phase1-health.spec.ts](../../frontend/e2e/phase1-health.spec.ts) phân biệt `router.refresh()` với reload cứng trình duyệt.
 3. Chạy `npm run test:e2e` trong `frontend/` rồi kiểm tra `docker ps -a --filter name=a9e-e2e` và `docker volume ls --filter name=a9e-e2e` đều trống. Liên hệ [quy chuẩn học tập](../chung/quy_tac.md#p1-3-lo-trinh) — Giai đoạn 2 và Giai đoạn 10.
+
+## 13. Kiểm tra cấu trúc bằng Git và AST — B.1 (2026-12-21)
+
+Trước B.1, `test_repo_setup.py` kiểm tra các file bắt buộc và tên file nhạy cảm trên repo thật. Việc phát hiện bản sao và import trái tầng còn phụ thuộc vào người rà soát. Nay [check_structure.py](../../scripts/check_structure.py) gom các lỗi để người sửa thấy đường dẫn và dòng import trong một lần chạy.
+
+1. **Git index và bản làm việc.** `git ls-files --cached` liệt kê tên file trong index, kể cả khi đã xóa bản trên đĩa mà chưa stage thao tác xóa. Vì vậy, kiểm tra tên môi trường phải đi trước kiểm tra file tồn tại. `--others --exclude-standard` bổ sung file mới và bỏ qua thư mục như `node_modules/`. Dấu phân cách NUL (`-z`) giữ nguyên tên có khoảng trắng và dấu tiếng Việt.
+2. **Cây cú pháp Python (AST).** `check_imports` phân tích mã nguồn thành cây, duyệt `Import` và `ImportFrom` cả bên trong hàm. Ví dụ, trong `app.algorithms.score`, `from .. import models as m` trỏ đến `app.models`. Tên bí danh không đổi nguồn phụ thuộc. Dòng chú thích ghi cùng câu lệnh không tạo nút import. Script không thực thi module.
+3. **Giới hạn.** Kiểm tra tĩnh không lần theo import động hoặc phụ thuộc gián tiếp. Nếu chỉ stage một phần file, nội dung Python đang kiểm tra có thể khác nội dung sắp commit. Đối chiếu thêm `git diff --cached`.
+
+**Tự kiểm tra.** Chạy `python scripts/check_structure.py` từ gốc repo. Trong [test mẫu](../../backend/tests/unit/test_check_structure.py), giải thích vì sao một blob rỗng gắn với tên file trong index vẫn gây lỗi, còn chuỗi chứa `import httpx` lại đạt. Thử tự viết lại bước duyệt AST theo [nguyên tắc học tập](../chung/quy_tac.md#p1-2-nguyen-tac).

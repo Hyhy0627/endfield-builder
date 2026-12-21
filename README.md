@@ -130,6 +130,7 @@ Muốn kiểm tra bản production cục bộ, dừng `npm run dev` bằng `Ctrl
 
 | Kiểm tra | Thư mục chạy | Lệnh | Điều kiện |
 |---|---|---|---|
+| Kiểm tra cấu trúc B.1 | Gốc repo | `python scripts/check_structure.py` | Cần Git và Python, không cần Docker |
 | Unit + API backend | `backend/` | `.\.venv\Scripts\python.exe -m pytest tests/unit tests/api -q` | Đã cài dependency; không cần DB thật |
 | Toàn bộ backend | `backend/` | `.\.venv\Scripts\python.exe -m pytest -q` | DB dev chạy, cùng biến môi trường như backend; test tích hợp cần quyền tạo schema |
 | Client Health bằng giả lập | `frontend/` | `node --test src/lib/api.test.mjs` | Đã cài dependency |
@@ -138,6 +139,8 @@ Muốn kiểm tra bản production cục bộ, dừng `npm run dev` bằng `Ctrl
 | E2E trình duyệt thật | `frontend/` | `npm run test:e2e` | Setup E2E bên dưới; luôn build lại sau khi đổi frontend |
 
 E2E không thay thế toàn bộ test backend: bộ E2E hiện kiểm tra 404 nhưng không bao phủ mọi ca 422/500; migration downgrade vẫn do test tích hợp xác minh. Duyệt nguồn D1 và thời gian dựng clone sạch là các kiểm chứng riêng.
+
+Chạy B.1 trước khi commit. Script kiểm tra hậu tố `_old`, `_copy`, `_final` và import tĩnh bị cấm trong `backend/app/algorithms/` trên bản làm việc, kể cả file mới chưa bị Git bỏ qua. Với `.env` và `.env.*` (trừ `.env.example`), script chỉ kiểm tra tên trong Git index. Mã thoát `0` là đạt, `1` là có vi phạm, `2` là lỗi khi chạy công cụ. Để chạy test riêng, dùng `.\.venv\Scripts\python.exe -m pytest tests/unit/test_check_structure.py -q` trong `backend/`.
 
 <a id="setup-e2e"></a>
 

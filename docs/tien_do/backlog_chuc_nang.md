@@ -61,7 +61,7 @@ Chỉ triển khai phần phụ thuộc sau khi người phụ trách chốt quy
 
 | Trạng thái | Mã | Mức | Công việc và file gợi ý | Phụ thuộc | Tiêu chí hoàn thành |
 |---|---|---|---|---|---|
-| [ ] | B.1 | MVP | **Script kiểm tra cấu trúc**<br>`scripts/check_structure.py` | 1.1 | Báo lỗi với file `_old/_copy/_final`, `.env` bị theo dõi bởi Git, và import cấm trong algorithms/. Có test bằng thư mục mẫu. |
+| [x] 2026-12-21<br>Script đạt trên repo, 5/5 test thư mục mẫu, 32/32 test backend | B.1 | MVP | **Script kiểm tra cấu trúc**<br>`scripts/check_structure.py` | 1.1 | Báo lỗi với file `_old/_copy/_final`, `.env` bị theo dõi bởi Git, và import cấm trong algorithms/. Có test bằng thư mục mẫu. |
 | [ ] | B.2 | NC | **Hợp đồng import bằng import-linter**<br>`cấu hình import-linter (backend)` | 1.4 | Lệnh chạy báo vi phạm nếu algorithms/ import sqlalchemy, httpx, models, repositories, services hoặc api. |
 | [ ] | B.3 | NC | **Pre-commit**<br>`.pre-commit-config.yaml` | B.1 | Commit bị chặn khi script cấu trúc hoặc lint lỗi. |
 

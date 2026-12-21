@@ -8,6 +8,7 @@ Xem [quy chuẩn ghi nhật ký](../chung/quy_tac.md#phan-2-nhat-ky) và [tiến
 
 | Hạng mục | Trạng thái | Ghi chú |
 |---|---|---|
+| Kiểm tra cấu trúc B.1 | Đạt (2026-12-21) | Script chạy tay đạt trên repo, 5/5 test thư mục mẫu. Tổng backend sau B.1 đạt 32/32, gồm 27 test Phase 1 bên dưới. |
 | Frontend Next.js | Đã xác minh (2026-12-21) | `npm ci`, `8/8` test Node (`api.test.mjs`), `npm run lint`, `npm run build` và `5/5` Playwright E2E nghiệm thu Phase 1 (Chromium thật trên môi trường cô lập `a9e-e2e`) đều đạt |
 | Backend FastAPI | Đã xác minh (2026-12-21) | 15/15 test API, 6/6 test unit và 6/6 test tích hợp DB đạt (Health 200/503 tự phục hồi trên PostgreSQL thật, hợp đồng lỗi 1.6) |
 | PostgreSQL schema | Đã xác minh baseline (2026-12-21) | `alembic upgrade head` đạt revision gốc `3d165599b720`; chưa có bảng nghiệp vụ Phase 2 |
@@ -17,6 +18,53 @@ Xem [quy chuẩn ghi nhật ký](../chung/quy_tac.md#phan-2-nhat-ky) và [tiến
 | Official data adapter | Đã chốt D1 (2026-12-21): chưa triển khai có chủ đích | MVP dùng dữ liệu mẫu (`is_sample = true`); nguồn chính thức chỉ đối chiếu, không nhập catalog thật hay đồng bộ tài khoản và không giả định endpoint |
 | Docker | Đã xác minh (2026-12-21) | PostgreSQL 17 `healthy` trên `127.0.0.1:5432`, giữ dữ liệu qua `down`/`up` với volume `pgdata` và xóa sạch bằng `down -v` |
 | Automated tests | Đạt (2026-12-21) | Backend: `27/27` đạt (6 unit + 15 API + 6 tích hợp DB); Frontend Node: `8/8` đạt; Playwright E2E Phase 1: `5/5` đạt ở cả 2 chế độ `test:e2e` (ngầm) và `test:e2e:headed` (mở trình duyệt kèm `slowMo: 500ms`) |
+
+## [2026-12-21] — B.1 Kiểm tra cấu trúc dự án
+
+- **Phiên bản/Commit:** Chưa có tại thời điểm ghi, tra commit chứa mục B.1.
+- **Trạng thái:** Hoàn thành
+- **Mức độ ảnh hưởng:** LOW
+- **Phạm vi:** DevOps / Backend / Docs
+- **Loại thay đổi:** ADD / MODIFY
+
+### 1. Mục tiêu
+
+Phát hiện sớm bản sao sai tên, file môi trường bị Git theo dõi và phụ thuộc trái tầng trước khi triển khai Catalog.
+
+### 2. Chi tiết thay đổi
+
+| Loại | Thành phần | Trước | Sau |
+|---|---|---|---|
+| ADD | Script | Kiểm tra thủ công tên và import | Git liệt kê đường dẫn, AST kiểm tra import tĩnh, trả mã thoát và vị trí lỗi |
+| ADD | Test | Test khung chạy trên repo thật | Thêm repo Git tạm cho cả trường hợp hợp lệ và vi phạm |
+| MODIFY | Tài liệu | Chưa có cách chạy B.1 | Thêm hướng dẫn, kiến thức, kết quả và trạng thái |
+
+### 3. Tác động kỹ thuật
+
+Chỉ cần Git và thư viện chuẩn Python. Giữ nguyên frontend, backend ứng dụng, API, database, migration, thuật toán, AI, nguồn dữ liệu và cấu hình triển khai.
+
+### 4. File bị ảnh hưởng
+
+- `scripts/check_structure.py`, `backend/tests/unit/test_check_structure.py`
+- `README.md`, `docs/tien_do/backlog_chuc_nang.md`, `docs/tien_do/learn.md`, `docs/tien_do/update.md`
+
+### 5. Kiểm thử và xác minh
+
+- Lần đầu chạy trực tiếp trên Windows lỗi mã hóa tiếng Việt khi chuyển hướng đầu ra. Đã đặt UTF-8 trong script, bỏ ép UTF-8 ở tiến trình test và thử tên file có dấu. `python scripts/check_structure.py` đạt.
+- Trong `backend/`, `python -m pytest tests/unit/test_check_structure.py -q` đạt 5/5. `python -m pytest -q` đạt 32/32 với PostgreSQL Compose cô lập, đã dọn volume tạm.
+- Trong `frontend/`, `node --test src/lib/api.test.mjs` đạt 8/8, `npm run lint` và `npm run build` đạt, `npm run test:e2e` đạt 5/5. Không chạy lại chế độ mở trình duyệt của cùng bộ E2E.
+
+### 6. Rủi ro và lưu ý
+
+Script đọc bản làm việc để kiểm tra import tĩnh. Cần xem diff đã stage khi chỉ đưa một phần file vào commit. Không phát hiện import động.
+
+### 7. Tài liệu học liên quan
+
+Mục 13 của [learn.md](learn.md) và [quy tắc so sánh trước và sau](../chung/quy_tac.md#p1-2-nguyen-tac).
+
+### 8. Việc còn lại
+
+Import-linter và pre-commit thuộc B.2 và B.3, chưa triển khai.
 
 ## [2026-12-21] — Tách 2 chế độ chạy E2E Playwright (`test:e2e` ngầm và `test:e2e:headed` mở trình duyệt)
 
