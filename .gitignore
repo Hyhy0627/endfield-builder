@@ -42,3 +42,7 @@ Thumbs.db
 !/data/imports/**/README.md
 *.dump
 *.sql.gz
+
+# Local docs and agent skills kept outside Git unless explicitly tracked
+docs/
+.agents/
