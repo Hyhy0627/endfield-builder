@@ -3,8 +3,8 @@ from sqlalchemy import Connection, create_engine
 from sqlalchemy.pool import NullPool
 
 from app.core.database import Base, database_url
+import app.models  # noqa: F401 - register ORM tables on Base.metadata
 
-# Import mapped modules here when adding the first application tables.
 target_metadata = Base.metadata
 
 

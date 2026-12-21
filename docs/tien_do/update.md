@@ -11,13 +11,84 @@ Xem [quy chuẩn ghi nhật ký](../chung/quy_tac.md#phan-2-nhat-ky) và [tiến
 | Kiểm tra cấu trúc B.1 | Đạt (2026-12-21) | Script chạy tay đạt trên repo, 5/5 test thư mục mẫu. Tổng backend sau B.1 đạt 32/32, gồm 27 test Phase 1 bên dưới. |
 | Frontend Next.js | Đã xác minh (2026-12-21) | `npm ci`, `8/8` test Node (`api.test.mjs`), `npm run lint`, `npm run build` và `5/5` Playwright E2E nghiệm thu Phase 1 (Chromium thật trên môi trường cô lập `a9e-e2e`) đều đạt |
 | Backend FastAPI | Đã xác minh (2026-12-21) | 15/15 test API, 6/6 test unit và 6/6 test tích hợp DB đạt (Health 200/503 tự phục hồi trên PostgreSQL thật, hợp đồng lỗi 1.6) |
-| PostgreSQL schema | Đã xác minh baseline (2026-12-21) | `alembic upgrade head` đạt revision gốc `3d165599b720`; chưa có bảng nghiệp vụ Phase 2 |
-| SQLAlchemy / Alembic | Đã xác minh (2026-12-21) | `test_database.py` (vòng đời session) và `test_migrations.py` (upgrade/downgrade/upgrade trên schema cô lập) đạt |
+| PostgreSQL schema | Đã xác minh Phase 2.1 (2026-12-21) | `alembic upgrade head` đạt revision `b4eb30e93ab3` với 3 bảng `game_versions`, `data_sources`, `sync_runs` (UUID PK, FK `RESTRICT`, index FK & `started_at`, CHECK & UNIQUE); `alembic check` sạch |
+| SQLAlchemy / Alembic | Đã xác minh (2026-12-21) | `test_database.py`, `test_migrations.py` (`b4eb30e93ab3` upgrade/downgrade/upgrade trên schema cô lập) và `test_version_source_models.py` (4/4) đạt |
 | Team scoring engine | Chưa xác minh | Chưa triển khai (thuộc Phase 4) |
 | AI explanation | Chưa xác minh | Chưa triển khai (thuộc Phase 6) |
 | Official data adapter | Đã chốt D1 (2026-12-21): chưa triển khai có chủ đích | MVP dùng dữ liệu mẫu (`is_sample = true`); nguồn chính thức chỉ đối chiếu, không nhập catalog thật hay đồng bộ tài khoản và không giả định endpoint |
 | Docker | Đã xác minh (2026-12-21) | PostgreSQL 17 `healthy` trên `127.0.0.1:5432`, giữ dữ liệu qua `down`/`up` với volume `pgdata` và xóa sạch bằng `down -v` |
-| Automated tests | Đạt (2026-12-21) | Backend: `27/27` đạt (6 unit + 15 API + 6 tích hợp DB); Frontend Node: `8/8` đạt; Playwright E2E Phase 1: `5/5` đạt ở cả 2 chế độ `test:e2e` (ngầm) và `test:e2e:headed` (mở trình duyệt kèm `slowMo: 500ms`) |
+| Automated tests | Đạt (2026-12-21) | Backend: `36/36` đạt (11 unit + 15 API + 10 tích hợp DB, 0 lỗi, 0 bỏ qua); Frontend Node: `8/8` đạt; cấu trúc B.1 đạt |
+
+## [2026-12-21] — Mục 2.1: Bảng phiên bản và nguồn (`game_versions`, `data_sources`, `sync_runs`)
+
+- **Phiên bản/Commit:** Chưa có tại thời điểm ghi; tra commit chứa mục nhật ký này trên nhánh `develop`.
+- **Trạng thái:** Hoàn thành
+- **Mức độ ảnh hưởng:** MEDIUM
+- **Phạm vi:** Database / Backend / Docs
+- **Loại thay đổi:** ADD / MODIFY
+
+### 1. Mục tiêu
+Khởi tạo 3 bảng nền tảng đầu tiên của Phase 2 · Catalog (`game_versions`, `data_sources`, `sync_runs`) theo đặc tả mục 4.1–4.4 và best practices PostgreSQL, kèm migration Alembic 2 chiều và bộ test tích hợp kiểm chứng đầy đủ ràng buộc & chỉ mục.
+
+### 2. Chi tiết thay đổi
+
+| Loại | File / Thành phần | Nội dung trước | Nội dung sau |
+|---|---|---|---|
+| ADD | `backend/app/models/game_version.py` (`GameVersion`) | Chưa tồn tại | Model bảng `game_versions`: `id` (`UUID` PK), `version_code` (`Text`, `UNIQUE`, not blank), `release_date` (`Date`, nullable), `status` (`Text`, default `'active'`, not blank), `is_sample` (`Boolean`, default `false`), `created_at` (`TIMESTAMPTZ`, default `now()`). |
+| ADD | `backend/app/models/data_source.py` (`DataSource`) | Chưa tồn tại | Model bảng `data_sources`: `id` (`UUID` PK), `name` (`Text`, `UNIQUE`, not blank), `kind` (`Text`, not blank), `url` (`Text`, nullable), `terms_note` (`Text`, nullable), `verified_at` (`TIMESTAMPTZ`, nullable), `created_at` (`TIMESTAMPTZ`, default `now()`). |
+| ADD | `backend/app/models/sync_run.py` (`SyncRun`) | Chưa tồn tại | Model bảng `sync_runs`: `id` (`UUID` PK), `data_source_id` (`UUID` FK → `data_sources.id`, `ON DELETE RESTRICT`), `game_version_id` (`UUID` FK → `game_versions.id`, nullable, `ON DELETE RESTRICT`), `started_at` (`TIMESTAMPTZ`, default `now()`), `finished_at` (`TIMESTAMPTZ`, nullable), `status` (`Text`, not blank), `records_read`/`records_written` (`Integer`, default `0`, `CHECK >= 0`), `error_summary` (`Text`, nullable), 3 index (`data_source_id`, `game_version_id`, `started_at`). |
+| ADD | `backend/app/models/__init__.py` | Chưa tồn tại | Xuất chung `DataSource`, `GameVersion`, `SyncRun` để đăng ký metadata đồng bộ. |
+| MODIFY | `backend/alembic/env.py` | Chưa import module model vào `Base.metadata` | Thêm `import app.models` để Alembic autogenerate nhận diện toàn bộ bảng ORM. |
+| ADD | `backend/alembic/versions/b4eb30e93ab3_add_versions_sources_sync_runs.py` | Chỉ có revision gốc rỗng `3d165599b720` | Migration `b4eb30e93ab3` (revises `3d165599b720`) tạo 3 bảng `data_sources`, `game_versions`, `sync_runs` cùng ràng buộc & 3 index ở `upgrade()`, và xóa ngược thứ tự sạch sẽ ở `downgrade()`. |
+| ADD | `backend/tests/integration/test_version_source_models.py` | Chưa có test riêng cho 3 bảng mục 2.1 | 4 test tích hợp trên PostgreSQL thật (schema cô lập): tạo/đọc + mặc định/timezone/ORM relationship; từ chối trùng `version_code`/`name`; kiểm tra CHECK không âm/không rỗng, FK và `ON DELETE RESTRICT`, cho phép `game_version_id=None` cho lô lỗi; kiểm tra 3 index trên `pg_indexes` và `downgrade` xóa sạch cả 3 bảng. |
+| MODIFY | `docs/tien_do/backlog_chuc_nang.md`, `docs/tien_do/learn.md`, `docs/tien_do/update.md` | Mục 2.1 ở trạng thái `[ ]` | Đánh dấu `[x]` mục 2.1, bổ sung kiến thức mục 13 (so sánh cũ vs mới) và ghi mục nhật ký này. |
+
+### 3. Tác động kỹ thuật
+- Frontend: Không thay đổi mã nguồn; `node --test frontend/src/lib/api.test.mjs` đạt `8/8`.
+- Backend/API: Chưa thêm route hay schema HTTP; chỉ bổ sung tầng `models/`.
+- Database/migration:
+  - Bảng mới: `data_sources`, `game_versions`, `sync_runs`.
+  - Kiểu dữ liệu: `UUID`, `TEXT`, `TIMESTAMPTZ`, `DATE`, `BOOLEAN`, `INTEGER` (theo đặc tả 4.1 và best practices PostgreSQL).
+  - Ràng buộc: PK `id` trên cả 3 bảng; UNIQUE `game_versions.version_code`, `data_sources.name`; FK `sync_runs.data_source_id` (`NOT NULL`, `RESTRICT`), `sync_runs.game_version_id` (`NULL`, `RESTRICT`); CHECK không rỗng (`version_code`, `status`, `name`, `kind`) và không âm (`records_read >= 0`, `records_written >= 0`).
+  - Index mới: `ix_sync_runs_data_source_id`, `ix_sync_runs_game_version_id`, `ix_sync_runs_started_at`.
+  - Revision: `b4eb30e93ab3` (từ `3d165599b720`). `upgrade` tạo đủ 3 bảng/ràng buộc/index; `downgrade` xóa sạch 3 index và 3 bảng theo thứ tự ngược (`sync_runs` → `game_versions` → `data_sources`). Không làm mất dữ liệu hiện có vì trước đó chưa có bảng ứng dụng.
+- Thuật toán/AI & Nguồn dữ liệu: Không ảnh hưởng logic; `game_versions.is_sample` chuẩn bị nền phân tách dữ liệu mẫu/thật theo D1.
+- Cấu hình/deployment: Không thêm dependency hay biến môi trường.
+- Tương thích ngược: Tương thích ngược với toàn bộ API/DB Phase 1. Lưu ý bộ E2E Phase 1 (`frontend/e2e/phase1-health.spec.ts:274`) hiện đang so cứng `alembic_version == '3d165599b720'` (chưa sửa trong phạm vi `2.1` để tuân thủ quy tắc không sửa test cũ ngoài phạm vi).
+
+### 4. File bị ảnh hưởng
+- `backend/app/models/__init__.py`
+- `backend/app/models/game_version.py`
+- `backend/app/models/data_source.py`
+- `backend/app/models/sync_run.py`
+- `backend/alembic/env.py`
+- `backend/alembic/versions/b4eb30e93ab3_add_versions_sources_sync_runs.py`
+- `backend/tests/integration/test_version_source_models.py`
+- `docs/tien_do/backlog_chuc_nang.md`
+- `docs/tien_do/learn.md`
+- `docs/tien_do/update.md`
+
+### 5. Kiểm thử và xác minh
+- `python scripts/check_structure.py` → `Cấu trúc hợp lệ (B.1).`
+- Trên PostgreSQL 17 cô lập (`a9e-v21`, cổng `55437`, tự dọn `down -v`):
+  - `alembic upgrade head` → `b4eb30e93ab3 (head)`.
+  - `alembic check` → `No new upgrade operations detected.`
+  - `pytest -v tests/integration/test_version_source_models.py` → **4 passed in 1.13s**.
+  - `pytest -v` (toàn bộ backend, gồm `test_migrations.py` chạy `upgrade head → downgrade base → upgrade head` trên `b4eb30e93ab3`) → **36 passed in 2.83s** (0 failed, 0 skipped).
+  - `node --test frontend/src/lib/api.test.mjs` → **8 passed** (0 failed, 0 skipped).
+- Nội dung chưa kiểm chứng: Không chạy `npm run test:e2e` (do `frontend/e2e/phase1-health.spec.ts` vẫn đang so cứng revision baseline `3d165599b720` của Phase 1, cần người phụ trách duyệt cập nhật ở một lượt riêng).
+
+### 6. Rủi ro và lưu ý
+- `frontend/e2e/phase1-health.spec.ts` (mục Phase 1 E2E) đang assert cứng revision `3d165599b720`; từ khi có revision `b4eb30e93ab3`, ca số 4 của E2E sẽ lệch mã revision nếu chạy mà chưa cập nhật kỳ vọng (theo đúng lưu ý trong `README.md`).
+- Giữ nguyên thay đổi riêng của người dùng ngoài phạm vi (`docs/chung/listskill.md`, `.codex/`) và không đưa vào commit.
+
+### 7. Tài liệu học liên quan
+- `docs/chung/quy_tac.md` — Giai đoạn 5 (Database & SQL) và Giai đoạn 6 (SQLAlchemy 2 và Alembic).
+- `docs/tien_do/learn.md` — Mục 13: Thiết kế 3 bảng nền tảng `game_versions`, `data_sources`, `sync_runs` và migration Alembic đầu tiên (mục 2.1).
+
+### 8. Việc còn lại
+- [ ] Cân nhắc cập nhật kỳ vọng revision động trong `frontend/e2e/phase1-health.spec.ts` khi người phụ trách duyệt.
+- [ ] Chức năng kế tiếp theo phụ thuộc `2.1`: mục `2.2` (Bảng nhân vật theo phiên bản: `operators`, `operator_versions`) hoặc `2.5` (Bảng vũ khí và trang bị).
 
 ## [2026-12-21] — B.1 Kiểm tra cấu trúc dự án
 

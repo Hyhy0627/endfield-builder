@@ -456,3 +456,45 @@ Trước B.1, `test_repo_setup.py` kiểm tra các file bắt buộc và tên fi
 3. **Giới hạn.** Kiểm tra tĩnh không lần theo import động hoặc phụ thuộc gián tiếp. Nếu chỉ stage một phần file, nội dung Python đang kiểm tra có thể khác nội dung sắp commit. Đối chiếu thêm `git diff --cached`.
 
 **Tự kiểm tra.** Chạy `python scripts/check_structure.py` từ gốc repo. Trong [test mẫu](../../backend/tests/unit/test_check_structure.py), giải thích vì sao một blob rỗng gắn với tên file trong index vẫn gây lỗi, còn chuỗi chứa `import httpx` lại đạt. Thử tự viết lại bước duyệt AST theo [nguyên tắc học tập](../chung/quy_tac.md#p1-2-nguyen-tac).
+
+## 13. Thiết kế 3 bảng nền tảng `game_versions`, `data_sources`, `sync_runs` và migration đầu tiên — mục 2.1 (2026-12-21)
+
+**Kiến thức / chủ đề kỹ thuật:** Thiết kế schema PostgreSQL thực chiến (kiểu dữ liệu `UUID`, `TEXT`, `TIMESTAMPTZ`, ràng buộc `UNIQUE`/`CHECK`/`FK ON DELETE RESTRICT`, đánh chỉ mục khóa ngoại), ánh xạ SQLAlchemy 2.0 `Mapped`/`mapped_column`, đăng ký metadata cho Alembic autogenerate và kiểm thử ràng buộc DB bằng savepoint (`begin_nested()`).
+
+**Kiến thức cần biết trước:** Primary key / Foreign key, `Base.metadata`, `alembic revision --autogenerate`, `upgrade`/`downgrade`, transaction & rollback trong PostgreSQL.
+
+**So sánh cũ vs mới:**
+- **Cách cũ (cuối Phase 1):** Database chỉ có duy nhất bảng `alembic_version` với revision gốc rỗng `3d165599b720`; thư mục `backend/app/models/` trống hoàn toàn và `backend/alembic/env.py` chưa import module model nào. Chưa có nơi lưu phiên bản dữ liệu, nguồn gốc dữ liệu hay lịch sử nhập lô.
+- **Cách mới (sau mục 2.1):**
+  1. Tạo 3 model ORM tách file theo trách nhiệm tại [game_version.py](../../backend/app/models/game_version.py), [data_source.py](../../backend/app/models/data_source.py), [sync_run.py](../../backend/app/models/sync_run.py) và gom xuất tại [models/__init__.py](../../backend/app/models/__init__.py).
+  2. [alembic/env.py](../../backend/alembic/env.py) thêm `import app.models` để nạp toàn bộ bảng vào `Base.metadata`, sinh migration [b4eb30e93ab3_add_versions_sources_sync_runs.py](../../backend/alembic/versions/b4eb30e93ab3_add_versions_sources_sync_runs.py) chạy sạch 2 chiều `upgrade`/`downgrade`.
+  3. [test_version_source_models.py](../../backend/tests/integration/test_version_source_models.py) kiểm chứng trực tiếp trên PostgreSQL thật mọi ràng buộc `UNIQUE`, `CHECK`, `FK ON DELETE RESTRICT`, 3 index và `downgrade`.
+
+**Bản chất và nguyên lý hoạt động:**
+- **Chọn kiểu dữ liệu PostgreSQL chuẩn:**
+  - `Text` thay vì `VARCHAR(255)`: trong PostgreSQL hiệu năng như nhau nhưng không áp giới hạn độ dài tùy tiện.
+  - `DateTime(timezone=True)` (`TIMESTAMPTZ`): luôn lưu mốc thời gian có múi giờ, tránh lệch giờ khi chạy giữa Windows cục bộ và server UTC.
+  - `default=` vs `server_default=`: `default` chạy ở phía Python khi tạo object ORM; `server_default=text("false")` / `func.now()` gắn trực tiếp `DEFAULT` vào DDL của PostgreSQL, nên kể cả khi chèn bằng SQL thuần hay script importer vẫn có giá trị mặc định đúng.
+- **Tại sao phải tự tạo `Index` cho các cột khóa ngoại trên `sync_runs`?** PostgreSQL **không** tự đánh index cho cột `FOREIGN KEY` (khác với `PRIMARY KEY` và `UNIQUE`). Nếu thiếu `ix_sync_runs_data_source_id` và `ix_sync_runs_game_version_id`, mọi truy vấn `JOIN` hoặc kiểm tra `ON DELETE RESTRICT` khi xóa nguồn/phiên bản đều phải quét toàn bảng (`Seq Scan`). Thêm `ix_sync_runs_started_at` phục vụ sắp xếp mới nhất trước ở API `GET /sync/runs` (`2.19`).
+- **Tại sao `sync_runs.game_version_id` cho phép `NULL` còn `data_source_id` thì `NOT NULL`?** Theo mục `2.10`, khi một lô nhập lỗi ngay từ bước đọc/validate trước khi tạo được `game_version`, hệ thống vẫn phải ghi được bản ghi `sync_runs` với `status='failed'` và `error_summary` bên ngoài giao dịch đã rollback.
+- **Tại sao chọn `ON DELETE RESTRICT` thay vì `CASCADE`?** Lịch sử nhập lô (`sync_runs`) và nguồn dữ liệu (`data_sources`) là vết kiểm toán; `RESTRICT` ngăn vô tình xóa một nguồn hoặc phiên bản khi vẫn còn lịch sử tham chiếu.
+- **Kỹ thuật `with session.begin_nested():` (SAVEPOINT) trong test:** Trong PostgreSQL, khi một câu SQL gây `IntegrityError`, toàn bộ transaction hiện tại bị đánh dấu *aborted* cho tới khi `ROLLBACK`. Bọc từng ca gây lỗi bằng `session.begin_nested()` tạo một `SAVEPOINT` để chỉ rollback đúng câu lệnh lỗi đó mà vẫn giữ nguyên dữ liệu đã chuẩn bị trước đó cho các assertion tiếp theo trong cùng test.
+
+**File và đoạn code liên quan:**
+- [backend/app/models/game_version.py](../../backend/app/models/game_version.py), [data_source.py](../../backend/app/models/data_source.py), [sync_run.py](../../backend/app/models/sync_run.py), [__init__.py](../../backend/app/models/__init__.py)
+- [backend/alembic/env.py](../../backend/alembic/env.py) và [b4eb30e93ab3_add_versions_sources_sync_runs.py](../../backend/alembic/versions/b4eb30e93ab3_add_versions_sources_sync_runs.py)
+- [backend/tests/integration/test_version_source_models.py](../../backend/tests/integration/test_version_source_models.py)
+
+**Lợi ích thực tế và đánh đổi / giới hạn:**
+- **Lợi ích:** Thiết lập nền móng phiên bản (`is_sample`) và truy vết nguồn gốc dữ liệu đúng chuẩn D1; mọi bảng Catalog tiếp theo (`2.2`–`2.5`) đều kế thừa trực tiếp khóa ngoại tới `game_versions` và `data_sources`.
+- **Đánh đổi / giới hạn:** Không khóa cứng enum `status`/`kind` bằng kiểu `ENUM` của PostgreSQL ở bước này vì đặc tả chưa chốt hết toàn bộ giá trị trạng thái (dùng `Text` + `CHECK` không rỗng giúp dễ mở rộng không cần migration phức tạp). Ngoài ra, thêm revision mới làm đổi `head` từ `3d165599b720` sang `b4eb30e93ab3`, nên ca số 4 của E2E Phase 1 (đang so cứng baseline) cần được cập nhật riêng khi duyệt.
+
+**Lỗi thường gặp cần tránh:**
+- Quên import model mới vào `alembic/env.py` → `alembic revision --autogenerate` sinh migration rỗng.
+- Quên `ondelete="RESTRICT"` hoặc quên tạo index cho cột FK.
+- Quên `session.begin_nested()` khi test nhiều `pytest.raises(IntegrityError)` liên tiếp trong cùng một PostgreSQL `Session` → gặp `PendingRollbackError` ở ca thứ hai.
+
+**Tự kiểm tra:**
+1. Giải thích sự khác nhau giữa `default=False` và `server_default=text("false")` trong `GameVersion.is_sample`.
+2. Giải thích vì sao PostgreSQL cần tạo thủ công `ix_sync_runs_data_source_id` dù cột đó đã có `ForeignKey`.
+3. Chạy `pytest -v tests/integration/test_version_source_models.py tests/integration/test_migrations.py` từ `backend/` (khi PostgreSQL đang chạy) để quan sát cả 4 ca ràng buộc và kiểm tra 2 chiều `upgrade`/`downgrade`. Liên hệ [quy_tac.md](../chung/quy_tac.md) — Giai đoạn 5 và Giai đoạn 6.

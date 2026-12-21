@@ -92,7 +92,7 @@ Chỉ triển khai phần phụ thuộc sau khi người phụ trách chốt quy
 
 | Trạng thái | Mã | Mức | Công việc và file gợi ý | Phụ thuộc | Tiêu chí hoàn thành |
 |---|---|---|---|---|---|
-| [ ] | 2.1 | MVP | **Bảng phiên bản và nguồn**<br>`models/game_version.py, models/data_source.py, models/sync_run.py, migration` | 1.7 | Có game_versions (is_sample), data_sources, sync_runs. Upgrade/downgrade đạt. |
+| [x] 2026-12-21<br>rev `b4eb30e93ab3` + 4/4 test 2.1 + 36/36 BE | 2.1 | MVP | **Bảng phiên bản và nguồn**<br>`models/game_version.py, models/data_source.py, models/sync_run.py, migration` | 1.7 | Có game_versions (is_sample), data_sources, sync_runs. Upgrade/downgrade đạt. |
 | [ ] | 2.2 | MVP | **Bảng nhân vật theo phiên bản**<br>`models/operator.py, migration` | 2.1 | Operators (external_id duy nhất), operator_versions (duy nhất theo operator_id + game_version_id, availability). Test ràng buộc. |
 | [ ] | 2.3 | MVP | **Bảng bản địa hóa và chỉ số**<br>`models/operator_detail.py, migration` | 2.2 | Operator_localizations (duy nhất theo operator_version_id + locale), operator_stats (level >= 1). |
 | [ ] | 2.4 | MVP | **Bảng kỹ năng và hiệu ứng**<br>`models/skill.py, migration` | 2.2, D2 | Skills, skill_effects có JSONB và text[] cho provides/requires. Chỉ mục GIN. Test ghi và đọc mảng thẻ. |
