@@ -565,7 +565,7 @@ Chỉ triển khai phần phụ thuộc sau khi người phụ trách chốt quy
 
 #### Phase 1 · Nền tảng
 
-**Đối chiếu ngày 2026-12-21.** Đã có bằng chứng cho 5 mục. Khung Git đã tồn tại nhưng 1.1 còn chờ xác nhận cây làm việc sạch sau các thay đổi tài liệu. Mục 1.2 chờ người phụ trách duyệt D1. Mục 1.3 chưa xác nhận lưu dữ liệu qua chu kỳ dừng và chạy lại với volume thật. Mục 1.6 còn thiếu chuẩn lỗi toàn cục. Mục 1.10 chưa có kết quả dựng môi trường sạch và tuyên bố công cụ không chính thức trong README.
+**Đối chiếu ngày 2026-12-21.** Đã có bằng chứng cho 6 mục. Khung Git đã tồn tại nhưng 1.1 còn chờ xác nhận cây làm việc sạch sau các thay đổi tài liệu. Mục 1.2 chờ người phụ trách duyệt D1. Mục 1.3 chưa xác nhận lưu dữ liệu qua chu kỳ dừng và chạy lại với volume thật. Mục 1.6 đạt bằng test API giả lập; 3 test tích hợp DB chưa đạt do PostgreSQL/Docker chưa chạy, đã được người phụ trách cho phép ghi nhận riêng giới hạn này. Mục 1.10 chưa có kết quả dựng môi trường sạch và tuyên bố công cụ không chính thức trong README.
 
 | Trạng thái | Mã | Mức | Công việc và file gợi ý | Phụ thuộc | Tiêu chí hoàn thành |
 |---|---|---|---|---|---|
@@ -574,7 +574,7 @@ Chỉ triển khai phần phụ thuộc sau khi người phụ trách chốt quy
 | [ ] | 1.3 | MVP | **PostgreSQL qua Docker Compose**<br>`docker-compose.yml, .env.example` | 1.1 | `docker compose up -d` chạy, kết nối qua biến môi trường, kiểm chứng dữ liệu được giữ sau khi dừng và chạy lại, có hướng dẫn xóa volume thử nghiệm khi cần. |
 | [x] 2026-12-21<br>665ebb4, a39a1f7 | 1.4 | MVP | **Khung FastAPI và cấu hình**<br>`backend/app/main.py, core/database.py, backend/requirements.txt` | 1.1 | Uvicorn chạy, /docs mở được. Kết nối DB lười (không kết nối khi khởi động), pool_pre_ping bật. Cấu hình đọc từ biến môi trường. |
 | [x] 2026-12-21<br>a39a1f7 | 1.5 | MVP | **Health API (đã chốt phương án 503)**<br>`api/v1/health.py, schemas/health.py, tests/api/test_health.py` | 1.3, 1.4 | GET /api/v1/health trả 200 khi SELECT 1 thành công. 503 kèm trạng thái backend và database khi lỗi. Không có stack trace. Tự hồi phục khi DB bật lại (test bằng giả lập lỗi). |
-| [ ] | 1.6 | MVP | **Định dạng lỗi JSON thống nhất**<br>`core/errors.py, schemas/error.py, test` | 1.4 | 404, 422, 500 và lỗi DB đều trả {code, message, details}. 500 không lộ stack trace. |
+| [x] 2026-12-21<br>12 test mới đạt; tổng API 15/15; DB thật chưa đạt do môi trường | 1.6 | MVP | **Định dạng lỗi JSON thống nhất**<br>`core/errors.py, schemas/error.py, tests/api/test_errors.py` | 1.4 | 404, 422, 500 và lỗi DB đều trả {code, message, details}. 500 không lộ stack trace. |
 | [x] 2026-12-21<br>e36b87f | 1.7 | MVP | **Khởi tạo Alembic**<br>`alembic.ini, alembic/env.py, revision đầu rỗng` | 1.3, 1.4 | `alembic upgrade head` rồi `downgrade base` chạy trên DB trống. Test tự động chạy cả hai chiều. |
 | [x] 2026-12-21<br>025c3ce | 1.8 | MVP | **Khởi tạo Next.js (React, TypeScript, Tailwind)**<br>`frontend/ (sinh tự động)` | 1.1 | `npm run build` và lint đạt. Trang mặc định chạy. Không thêm thư viện ngoài trình khởi tạo. |
 | [x] 2026-12-21<br>a6f1e57 | 1.9 | MVP | **Trang trạng thái hệ thống**<br>`frontend/src/app/page.tsx, lib/api.ts, components/ui/RefreshButton.tsx, lib/api.test.mjs, .env.example` | 1.5, 1.8 | Trang chủ hiển thị trạng thái backend và database gọi từ server. 503, lỗi mạng và quá thời gian đều hiển thị lỗi rõ, không sập trang. Nút kiểm tra lại hoạt động. Test Node chạy được. |

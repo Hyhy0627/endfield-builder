@@ -2,6 +2,70 @@
 
 Đọc mục mới nhất trước. Để xem hệ thống đã thay đổi thế nào, mở từng liên kết mã nguồn rồi làm bài tự kiểm tra. [Backlog v3](endfield_ai_team_builder_v3.md#backlog) ghi việc cần làm. Nhật ký này giải thích những gì đã thay đổi và cách kiểm chứng.
 
+## [2026-12-21] — Mục 1.6: Định dạng lỗi JSON thống nhất
+
+- **Phiên bản/Commit:** Chưa có tại thời điểm ghi; tra commit chứa mục nhật ký này.
+- **Trạng thái:** Hoàn thành mục 1.6 bằng test API giả lập theo xác nhận của người phụ trách; DB thật chưa xác minh thành công.
+- **Mức độ ảnh hưởng:** HIGH
+- **Phạm vi:** Backend / Docs
+- **Loại thay đổi:** ADD / MODIFY
+
+### 1. Mục tiêu
+Thống nhất lỗi 404, 422, 500 và DB thành `{code, message, details}`, không lộ stack trace hoặc thông tin exception trong response 500, giữ hợp đồng Health đang dùng.
+
+### 2. Chi tiết thay đổi
+
+| Loại | File / Thành phần | Nội dung trước | Nội dung sau |
+|---|---|---|---|
+| ADD | `backend/app/schemas/error.py` / ErrorResponse | Chưa có schema lỗi chung | Model ba trường; details là object/list JSON hoặc null |
+| ADD | `backend/app/core/errors.py` / register_error_handlers | Chưa có xử lý lỗi tập trung | Handler HTTP, validation, SQLAlchemy và Exception; giữ status/header; không trả exception gốc |
+| MODIFY | `backend/app/main.py` | Chỉ khởi tạo app và Health router | Đăng ký handler, mô tả 404/422/500 bằng ErrorResponse trong OpenAPI |
+| ADD | `backend/tests/api/test_errors.py` | Chưa có test hợp đồng lỗi toàn cục | 12 ca: 404, 422 body/path/query/JSON hỏng, lỗi dependency 500/DB, HTTPException, 405/header và OpenAPI |
+| MODIFY | `docs/health.md` | Chỉ mô tả Health 200/503 | Bổ sung hợp đồng lỗi, mã, details, tương thích và giới hạn handler |
+| MODIFY | `docs/endfield_ai_team_builder_v3.md` | Mục 1.6 chưa đạt; Phase 1 có 5 mục | Mục 1.6 đạt bằng giả lập; Phase 1 có 6 mục; ghi giới hạn test DB |
+| ADD / MODIFY | `docs/learn.md` | Tài liệu cục bộ có sẵn, chưa được Git theo dõi | Giữ nội dung cũ, thêm mục 8 về handler/schema/test và so sánh cũ–mới; đưa tài liệu vào Git |
+| ADD / MODIFY | `docs/quy_tac.md` | Tài liệu cục bộ có sẵn, bảng backend/test chưa xác minh | Giữ quy chuẩn, ghi trạng thái kiểm chứng thực tế ở bảng tổng quan; đưa tài liệu vào Git |
+
+### 3. Tác động kỹ thuật
+- Frontend: không sửa code; Health 200/503 giữ nguyên body/schema/cache header, 8 test Node đạt.
+- Backend/API: lỗi 404/422 mặc định và lỗi 500 chuyển sang ba trường thống nhất. 422 giữ vị trí/loại lỗi, bỏ input/ctx/message tùy chỉnh. SQLAlchemyError chưa xử lý trả 500 DATABASE_ERROR; Health vẫn trả 503 DATABASE_UNAVAILABLE. Không thêm route/request/authentication. HTTPException giữ status và headers, thông báo lấy từ tên status chuẩn. OpenAPI bổ sung schema lỗi chung.
+- Database/migration: không sửa bảng, cột, model hoặc revision; không thực hiện migration thủ công.
+- Thuật toán/AI và nguồn dữ liệu: không ảnh hưởng.
+- Cấu hình/deployment: không thêm dependency hay biến môi trường. Debug vẫn mặc định tắt; không đọc/sửa .env hoặc thông tin xác thực.
+- Tương thích ngược: client Health không đổi; client đọc `detail` mặc định của FastAPI cần chuyển sang `code/message/details`. Handler không can thiệp response đã gửi hoặc lỗi ngoài ứng dụng.
+
+### 4. File bị ảnh hưởng
+- `backend/app/schemas/error.py`
+- `backend/app/core/errors.py`
+- `backend/app/main.py`
+- `backend/tests/api/test_errors.py`
+- `docs/health.md`
+- `docs/endfield_ai_team_builder_v3.md`
+- `docs/learn.md`
+- `docs/quy_tac.md`
+- `docs/update.md` (mục nhật ký này)
+
+### 5. Kiểm thử và xác minh
+- Trước thay đổi: `pytest -q --tb=short` từ backend: 3 đạt, 3 test DB thất bại; PostgreSQL 127.0.0.1:5432 từ chối kết nối, Docker engine chưa chạy.
+- Viết test trước handler: `pytest tests/api/test_errors.py -q --tb=short` báo lỗi collection do chưa có app.core.errors; sau đó mới triển khai.
+- Sau thay đổi: `pytest tests/api -q --tb=short`: **15 passed**, gồm 12 test mới và 3 test cũ.
+- `node --test frontend/src/lib/api.test.mjs`: **8 passed**, không fail/skip; còn cảnh báo MODULE_TYPELESS_PACKAGE_JSON có sẵn.
+- `pytest -q --tb=no`: **15 passed, 3 failed**, không skip. Ba test thất bại là test_postgres_session_lifecycle, test_health_recovers_without_restarting_backend, test_upgrade_downgrade_on_empty_schema; cùng giới hạn môi trường DB trước thay đổi. Người phụ trách đã cho phép tiếp tục với giả lập và ghi nhận riêng.
+- Đã xem diff và kiểm tra khoảng trắng bằng `git diff --check`. Không sửa test cũ để đạt.
+- Chưa kiểm chứng: kết nối/phục hồi PostgreSQL thật, migration trên DB thật trong lần này; không chạy build/lint frontend vì không đổi mã frontend.
+
+### 6. Rủi ro và lưu ý
+Handler 500 không che traceback nếu người vận hành bật debug; không thay response đã gửi bởi streaming/background task và không xử lý lỗi khởi động/proxy. Thông báo lỗi tùy chỉnh của HTTPException được thay bằng thông báo chuẩn. Test giả lập xác nhận hợp đồng HTTP, không chứng minh DB thật hoạt động.
+
+`docs/learn.md` và `docs/quy_tac.md` có sẵn nhưng bị quy tắc bỏ qua docs/ cục bộ che; đưa riêng hai tài liệu bắt buộc vào Git, không đổi .gitignore. Giữ nguyên thay đổi riêng trong AGENTS.md (hiện đã đổi tên skill sang lam-mot-chuc-nang), phần nhật ký có sẵn, các file bị xóa sẵn và listskill.md; không đưa chúng vào commit chức năng.
+
+### 7. Tài liệu học liên quan
+`docs/learn.md` — mục 8: Hợp đồng lỗi JSON và exception handler; `docs/quy_tac.md` — Giai đoạn 4: FastAPI, Giai đoạn 10: Docker, kiểm thử và triển khai.
+
+### 8. Việc còn lại
+- [ ] Khi môi trường PostgreSQL/Docker sẵn sàng, chạy lại 3 test tích hợp DB; chưa tuyên bố chúng đạt.
+- Không triển khai chức năng tiếp theo.
+
 ## 2026-12-21 · Tích hợp backlog và cách học từ mỗi thay đổi
 
 **Vấn đề.** Kế hoạch 12 tuần cho biết cần đạt mốc nào, nhưng chưa chỉ ra từng việc nhỏ và cách xác nhận đã làm xong. Ví dụ, trang trạng thái chạy được vẫn chưa chứng minh người mới dựng được dự án trong 15 phút.

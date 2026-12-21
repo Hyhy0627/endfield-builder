@@ -1,0 +1,296 @@
+# Kiến thức cốt lõi cần nắm chắc
+
+Tài liệu này đi thẳng vào **kiến thức kỹ thuật chi tiết** đang được dùng trong mã nguồn dự án — giải thích bản chất, cơ chế hoạt động bên dưới, cách áp dụng trong repo và lỗi thường gặp cần tránh.
+
+---
+
+## 1. Docker Compose, PostgreSQL và quản lý biến môi trường
+
+### 1.1. Phân biệt Image, Container và Named Volume
+- **Image (`postgres:17-alpine`):** Khuôn mẫu chỉ đọc chứa sẵn hệ điều hành tối giản (Alpine) và bộ cài PostgreSQL 17.
+- **Container (`db`):** Tiến trình đang chạy tạo ra từ image. Bản thân container là **tạm thời** — nếu xóa container, mọi dữ liệu ghi bên trong lớp container sẽ mất.
+- **Named Volume (`pgdata:/var/lib/postgresql/data`):** Vùng lưu trữ nằm ngoài vòng đời container do Docker quản lý. Nhờ gắn volume vào thư mục dữ liệu của PostgreSQL:
+  - `docker compose stop` / `docker compose down`: xóa/dừng container nhưng **dữ liệu bảng vẫn còn nguyên** trong `pgdata`.
+  - `docker compose down -v`: xóa cả volume `pgdata` → **mất toàn bộ dữ liệu DB** (chỉ dùng khi muốn dựng DB trống lại từ đầu).
+
+### 1.2. Port mapping `127.0.0.1:5432:5432` khác gì `5432:5432`?
+Trong [docker-compose.yml](../docker-compose.yml):
+```yaml
+ports:
+  - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+```
+- Nếu viết `"5432:5432"`, Docker mặc định mở cổng trên `0.0.0.0` (mọi card mạng) → máy khác cùng mạng Wi-Fi/LAN có thể quét thấy cổng PostgreSQL.
+- Viết `"127.0.0.1:5432:5432"` khóa chặt cổng vào giao diện loopback cục bộ → chỉ tiến trình chạy trên chính máy bạn mới kết nối được.
+
+### 1.3. Ba cú pháp biến môi trường trong `docker-compose.yml`
+1. `${POSTGRES_DB:-endfield}`: Lấy từ môi trường host; nếu chưa đặt hoặc rỗng thì dùng giá trị mặc định `endfield`.
+2. `- POSTGRES_PASSWORD` (không có `=` và không có default): Ép lấy từ shell hoặc `.env` cục bộ, không bao giờ hardcode mật khẩu vào file cấu hình được commit lên Git.
+3. `$$POSTGRES_USER` trong `healthcheck`: Hai dấu `$$` thoát ký tự `$` để Docker Compose **không** thay thế biến ở máy host, mà truyền nguyên `$POSTGRES_USER` vào shell bên trong container tự đọc lúc chạy `pg_isready`.
+
+### 1.4. `healthcheck` với `pg_isready`
+Container ở trạng thái `Up` chỉ có nghĩa tiến trình vừa khởi chạy, **không** có nghĩa PostgreSQL đã sẵn sàng nhận truy vấn (lần đầu khởi tạo volume có thể mất vài giây). `pg_isready -h 127.0.0.1 -U ... -d ...` kiểm tra thực tế PostgreSQL đã mở cổng và chấp nhận kết nối chưa, với `interval: 5s`, `timeout: 3s`, `retries: 12`, `start_period: 10s`.
+
+### 1.5. Tách bí mật bằng `.env`, `.env.example` và `.gitignore`
+- [.env.example](../.env.example) chỉ liệt kê **tên biến và giá trị mẫu không nhạy cảm** (`POSTGRES_PASSWORD=` để trống) để người khác biết cần cấu hình gì.
+- `.gitignore` chặn `.env` để tránh lộ bí mật lên Git. Luôn có thể kiểm chứng quy tắc bỏ qua mà không cần tạo file thật bằng: `git check-ignore -v --no-index .env`.
+
+---
+
+## 2. FastAPI, ASGI và kiến trúc phân tầng Backend
+
+### 2.1. ASGI và `uvicorn`
+- **ASGI (Asynchronous Server Gateway Interface):** Chuẩn giao tiếp giữa web server (`uvicorn`) và ứng dụng Python (`FastAPI`), hỗ trợ xử lý bất đồng bộ nhiều kết nối đồng thời.
+- `uvicorn` nhận kết nối TCP/HTTP, phân tích request rồi chuyển cho đối tượng `app = FastAPI(...)` trong [backend/app/main.py](../backend/app/main.py).
+- FastAPI tự đọc type hints + Pydantic schema để sinh tài liệu tương tác tại `/docs` (Swagger UI) và đặc tả JSON tại `/openapi.json`.
+
+### 2.2. Kiến trúc 4 tầng bắt buộc trong dự án
+Luồng gọi chỉ đi **một chiều**: `api -> services -> repositories -> models` và `api -> schemas`. Ví dụ thực tế ở endpoint `GET /api/v1/health`:
+
+| Tầng | File thật | Trách nhiệm duy nhất | Điều bị cấm |
+|---|---|---|---|
+| **API / Router** | [api/v1/health.py](../backend/app/api/v1/health.py) | Nhận request, lấy `session` qua `Depends`, gọi service, chọn HTTP status (`200`/`503`) và header (`Cache-Control: no-store`) | Không viết SQL, không tính điểm, không chứa logic nghiệp vụ |
+| **Schema** | [schemas/health.py](../backend/app/schemas/health.py) | Khóa cấu trúc JSON đầu vào/đầu ra bằng Pydantic `BaseModel` | Không định nghĩa bảng DB |
+| **Service** | [services/health.py](../backend/app/services/health.py) | Điều phối nghiệp vụ, chuyển lỗi kỹ thuật (`SQLAlchemyError`) thành kết quả nghiệp vụ (`bool`) | Không trả `JSONResponse`, không gắn mã HTTP |
+| **Repository** | [repositories/health.py](../backend/app/repositories/health.py) | Chạy truy vấn SQL (`session.scalar(select(1)) == 1`) | Không chứa logic nghiệp vụ, không gọi HTTP ngoài |
+
+**Lợi ích cốt lõi:** Khi cần đổi cách kiểm tra DB hoặc thêm logic tính điểm ở Phase 4, bạn chỉ sửa đúng tầng đó mà không phá vỡ hợp đồng HTTP hay làm phình route.
+
+### 2.3. `def` vs `async def` trong FastAPI (rất hay mắc lỗi)
+- Khi route khai báo `async def`, FastAPI chạy hàm **trực tiếp trên event loop chính**. Nếu bên trong gọi thao tác đồng bộ tốn thời gian (như SQLAlchemy `Session` đồng bộ đang chờ PostgreSQL), **toàn bộ event loop bị treo**, mọi request khác phải đợi.
+- Khi route khai báo `def` thường (như `def health(...)` ở [api/v1/health.py](../backend/app/api/v1/health.py)), FastAPI tự chạy hàm đó trong **threadpool riêng** nên không làm tắc event loop.
+- Ngược lại, trong hàm `async def` bắt buộc (như `database_lifespan`), mọi lời gọi đồng bộ chặn I/O như `engine.dispose()` phải bọc qua `await run_in_threadpool(engine.dispose)` ([database.py](../backend/app/core/database.py)).
+
+### 2.4. Dependency Injection với `Depends` và `yield`
+```python
+def get_session(request: Request) -> Iterator[Session]:
+    with request.app.state.session_factory() as session:
+        yield session
+```
+- Khi route khai báo `session: Session = Depends(get_session)`, FastAPI tự chạy phần **trước `yield`** để mở một `Session` mới cho request đó, truyền vào hàm route.
+- Sau khi route trả kết quả (hoặc ngay cả khi route ném exception), FastAPI chạy tiếp phần **sau `yield`** → thoát khối `with` → tự động đóng `Session` và trả kết nối về pool, tránh rò rỉ kết nối.
+
+### 2.5. Hợp đồng HTTP, Pydantic `Literal` và ẩn lỗi nhạy cảm
+- Trong [schemas/health.py](../backend/app/schemas/health.py), `Literal["ok"]`, `Literal["DATABASE_UNAVAILABLE"]` khóa cứng giá trị hợp lệ của JSON cả lúc chạy lẫn trên OpenAPI (`responses={503: {"model": DatabaseUnavailable}}`).
+- **Tại sao trả `503` chứ không trả `500` khi DB chết?** `503 Service Unavailable` mang nghĩa chính xác "dịch vụ phụ thuộc tạm thời không sẵn sàng, có thể thử lại"; còn `500` nghĩa là lỗi code không lường trước bên trong backend.
+- **Header `Cache-Control: no-store`:** Cấm mọi tầng trung gian (proxy, CDN, trình duyệt) lưu đệm kết quả health, vì trạng thái hệ thống phải luôn là thời gian thực.
+- **Không lộ chi tiết nội bộ:** `database_ready()` bắt `SQLAlchemyError` và chỉ trả `False`; thông điệp lỗi gốc của `psycopg` (có thể chứa host, user, chi tiết socket) tuyệt đối không bị đưa ra response JSON.
+
+---
+
+## 3. SQLAlchemy 2.0 và quản lý kết nối PostgreSQL (`psycopg` v3)
+
+### 3.1. Phân biệt `Engine`, `sessionmaker` và `Session`
+Đây là 3 khái niệm nền tảng nhất khi làm việc với ORM:
+
+1. **`Engine` (`create_engine(...)`):**
+   - Tạo **1 lần duy nhất** khi ứng dụng khởi động.
+   - Chứa cấu hình driver (`postgresql+psycopg` — tức driver `psycopg` thế hệ 3) và **Connection Pool** (kho giữ sẵn các kết nối TCP tới PostgreSQL để tái sử dụng, tránh tốn thời gian bắt tay TCP + xác thực ở mỗi request).
+2. **`sessionmaker(bind=engine)`:**
+   - Nhà máy sinh `Session` gắn với `engine` trên.
+   - Được lưu trong `app.state.session_factory` ở [database.py](../backend/app/core/database.py) thay vì biến toàn cục để mỗi instance `FastAPI` (kể cả trong test) có vòng đời sạch và cô lập.
+3. **`Session`:**
+   - Tạo **1 cái riêng cho mỗi HTTP request** (không bao giờ chia sẻ một `Session` giữa nhiều request cùng lúc).
+   - Quản lý Identity Map và ranh giới **transaction** (`commit`, `rollback`).
+   - Trong dự án này, `get_session` **không tự `commit()`** — caller (service/repository) quyết định khi nào `commit` để kiểm soát chính xác một nghiệp vụ nhiều bước thành công cùng nhau hoặc rollback cùng nhau.
+
+### 3.2. Dựng chuỗi kết nối an toàn bằng `URL.create(...)`
+Trong [database.py](../backend/app/core/database.py):
+```python
+URL.create(
+    "postgresql+psycopg",
+    username=os.getenv("POSTGRES_USER") or "endfield",
+    password=os.getenv("POSTGRES_PASSWORD"),
+    host="127.0.0.1",
+    port=int(os.getenv("POSTGRES_PORT") or "5432"),
+    database=os.getenv("POSTGRES_DB") or "endfield",
+)
+```
+**Vì sao không nối chuỗi `f"postgresql+psycopg://{user}:{password}@..."`?** Nếu mật khẩu chứa ký tự đặc biệt như `@`, `:`, `#`, `%` hoặc `/`, nối chuỗi sẽ làm hỏng cú pháp URL. `URL.create()` tự mã hóa an toàn mọi thành phần.
+
+### 3.3. Bốn cơ chế sống còn của `create_engine` và `database_lifespan`
+1. **Kết nối lười (Lazy connection):** `create_engine()` và `sessionmaker()` chỉ tạo đối tượng trong RAM, **chưa mở kết nối TCP tới PostgreSQL** lúc khởi động. Nhờ vậy FastAPI vẫn bật được khi PostgreSQL chưa chạy.
+2. **`pool_pre_ping=True`:** Trước khi lấy một kết nối cũ từ pool ra dùng, SQLAlchemy gửi một kiểm tra nhỏ xem kết nối còn sống không. Nếu PostgreSQL vừa tắt rồi bật lại, pool tự hủy kết nối chết và mở kết nối mới → **backend tự phục hồi không cần restart**.
+3. **`hide_parameters=True`:** Nếu câu SQL lỗi, SQLAlchemy không in giá trị tham số vào log/exception, tránh lộ dữ liệu nhạy cảm.
+4. **`connect_args={"connect_timeout": 5}`:** Giới hạn tối đa 5 giây chờ thiết lập kết nối PostgreSQL, tránh treo thread vô thời hạn khi DB không phản hồi.
+
+### 3.4. Vòng đời `lifespan` (`@asynccontextmanager`)
+```python
+@asynccontextmanager
+async def database_lifespan(app: FastAPI) -> AsyncIterator[None]:
+    engine = create_engine(...)
+    app.state.session_factory = sessionmaker(bind=engine)
+    try:
+        yield
+    finally:
+        del app.state.session_factory
+        await run_in_threadpool(engine.dispose)
+```
+- Trước `yield`: chạy 1 lần lúc khởi động server.
+- Trong `finally` (sau `yield`): luôn chạy lúc tắt server để xóa `session_factory` và đóng toàn bộ kết nối trong pool (`engine.dispose()`), kể cả khi ứng dụng dừng bất thường.
+
+### 3.5. Cú pháp SQLAlchemy 2.0
+- Dùng `class Base(DeclarativeBase):` làm lớp cha chung cho mọi ORM model; toàn bộ định nghĩa bảng sẽ đăng ký vào `Base.metadata`.
+- Truy vấn kiểu 2.0 dùng `select(...)` + `session.scalar(...)` (trả về 1 giá trị vô hướng đầu tiên, ví dụ `session.scalar(select(1)) == 1`), không dùng API cũ `session.query(...)` của SQLAlchemy 1.x.
+
+---
+
+## 4. Alembic và quản lý Migration Database
+
+### 4.1. Bản chất của Migration
+Migration giống như **Git cho cấu trúc database**: mỗi thay đổi bảng/cột/index/ràng buộc là một file Python (revision) có:
+- `revision`: mã định danh hiện tại (ví dụ `3d165599b720`).
+- `down_revision`: mã của revision ngay trước nó (tạo thành chuỗi lịch sử; revision gốc có `down_revision = None`).
+- `upgrade()`: câu lệnh áp dụng thay đổi mới.
+- `downgrade()`: câu lệnh hoàn tác thay đổi đó.
+- Alembic lưu mã revision hiện đang áp dụng vào bảng `alembic_version` trong PostgreSQL.
+
+### 4.2. Cách `alembic.ini` và `alembic/env.py` kết nối với ứng dụng
+- Trong [backend/alembic.ini](../backend/alembic.ini): **không ghi `sqlalchemy.url`**, chỉ khai báo `script_location = %(here)s/alembic` và `prepend_sys_path = %(here)s` để Python tìm thấy gói `app/`.
+- Trong [backend/alembic/env.py](../backend/alembic/env.py):
+  - Import trực tiếp `Base, database_url` từ `app.core.database` → dùng chung một nguồn biến môi trường duy nhất với FastAPI.
+  - `target_metadata = Base.metadata`: khi chạy `alembic revision --autogenerate`, Alembic so sánh `Base.metadata` (code Python) với schema thật (PostgreSQL) để sinh lệnh khác biệt.
+  - **Lỗi hay gặp nhất khi sang Phase 2:** Tạo file model mới trong `backend/app/models/` nhưng **quên import module đó vào `alembic/env.py`** → Python chưa nạp class model → `Base.metadata` không biết bảng đó tồn tại → autogenerate sinh file rỗng!
+  - **`poolclass=NullPool`:** Lệnh CLI migration chạy một lần rồi thoát nên tắt pool để đóng kết nối ngay khi xong.
+  - **Chế độ Online vs Offline:** Online kết nối trực tiếp DB để chạy SQL; Offline (`literal_binds=True`) chỉ xuất ra SQL văn bản mà không cần kết nối DB.
+  - **`context.config.attributes.get("connection")`:** Cửa mở cho phép code test truyền sẵn một `connection` đang nằm trong transaction vào Alembic thay vì để Alembic tự mở kết nối mới.
+
+### 4.3. Kỹ thuật kiểm thử migration cô lập trên PostgreSQL
+Trong [backend/tests/integration/test_migrations.py](../backend/tests/integration/test_migrations.py):
+```python
+with engine.connect() as connection:
+    schema = f"test_migration_{uuid4().hex}"
+    connection.exec_driver_sql(f"CREATE SCHEMA {schema}")
+    connection.exec_driver_sql(f"SET LOCAL search_path TO {schema}")
+    config.attributes["connection"] = connection
+    ...
+    command.upgrade(config, "head")
+    command.downgrade(config, "base")
+    command.upgrade(config, "head")
+```
+Hiểu 3 điểm mấu chốt của đoạn code này:
+1. **Schema trong PostgreSQL** giống như thư mục tên (namespace) chứa các bảng; mặc định PostgreSQL dùng schema `public`.
+2. **`SET LOCAL search_path TO <schema>`** đổi đường dẫn tìm/tạo bảng về schema tạm **chỉ trong phạm vi transaction hiện tại**.
+3. Trong SQLAlchemy 2.0, `with engine.connect() as connection:` mở transaction ngầm và **tự động rollback** khi thoát khối `with` nếu không gọi `connection.commit()`. Nhờ đó PostgreSQL tạo schema tạm, chạy đủ vòng `upgrade -> downgrade -> upgrade` (kể cả DDL `CREATE TABLE`, `DROP TABLE` vì PostgreSQL hỗ trợ transactional DDL!), rồi xóa sạch không để lại dấu vết gì trong DB thật.
+
+---
+
+## 5. Next.js App Router, React 19 và TypeScript
+
+### 5.1. Server Component vs Client Component (`"use client"`)
+Trong Next.js App Router (`frontend/src/app/`):
+- **Server Component (mặc định, không cần directive):**
+  - Chạy **chỉ trên server Node.js** (như [page.tsx](../frontend/src/app/page.tsx) và [layout.tsx](../frontend/src/app/layout.tsx)).
+  - Được viết `async function Status()`, gọi `fetch` trực tiếp sang backend, đọc biến môi trường server `process.env.BACKEND_URL` mà **không lộ ra trình duyệt** và **không cần cấu hình CORS** cho trang này.
+  - Không gửi code JS của component xuống trình duyệt → tải trang nhẹ hơn.
+  - **Không được** dùng `useState`, `useEffect`, `onClick`, `window`.
+- **Client Component (dòng đầu có `"use client";`):**
+  - Chỉ tách cho những phần nhỏ cần tương tác trình duyệt — như [RefreshButton.tsx](../frontend/src/components/ui/RefreshButton.tsx).
+  - Được dùng event handler (`onClick`) và React/Next hooks (`useRouter`, `useTransition`).
+
+### 5.2. Dynamic Rendering (`await connection()`) và `<Suspense>`
+- Next.js mặc định cố gắng render tĩnh (tạo HTML sẵn lúc build) nếu trang không đọc dữ liệu gắn với request. Với trang kiểm tra trạng thái hệ thống, kết quả tĩnh sẽ **sai ngay lập tức**.
+- Gọi `await connection()` (từ `next/server`) trong `Status()` báo rõ cho Next.js: *"Chờ có request HTTP thật từ người dùng rồi mới chạy component này — luôn render động."*
+- Bọc `<Status />` trong `<Suspense fallback={<p>Đang kiểm tra kết nối…</p>}>` giúp Next.js gửi khung trang (`header`, tiêu đề, nút bấm) về trình duyệt ngay lập tức, sau đó mới điền phần kết quả trạng thái khi `getHealth()` hoàn tất (streaming SSR).
+
+### 5.3. Cơ chế nút "Kiểm tra lại": `useRouter().refresh()` + `useTransition()`
+Trong [RefreshButton.tsx](../frontend/src/components/ui/RefreshButton.tsx):
+```tsx
+const router = useRouter();
+const [pending, startTransition] = useTransition();
+// onClick={() => startTransition(() => router.refresh())}
+```
+- `router.refresh()` gửi yêu cầu lên Next.js server để **chạy lại các Server Component của route hiện tại** và cập nhật phần DOM thay đổi, giữ nguyên toàn bộ trạng thái client (không reload cứng như `window.location.reload()`).
+- `useTransition()` bọc hành động bất đồng bộ này và cung cấp cờ `pending`:
+  - Khi `pending === true`: khóa nút (`disabled={pending}`), gắn `aria-busy={pending}`, đổi chữ sang *"Đang kiểm tra…"*, xoay icon (`motion-safe:animate-spin` — tôn trọng thiết lập giảm chuyển động của hệ điều hành).
+  - Ngăn người dùng bấm liên tục tạo nhiều request chồng chéo.
+
+### 5.4. Gọi API an toàn & phòng thủ bằng TypeScript ([api.ts](../frontend/src/lib/api.ts))
+1. **Union type hẹp + `Record<Health, string>`:**
+   ```ts
+   export type Health = "healthy" | "database-down" | "offline" | "timeout" | "invalid";
+   const messages: Record<Health, string> = { ... };
+   ```
+   TypeScript kiểm tra lúc biên dịch: nếu thêm 1 trạng thái mới vào `Health` mà quên viết thông điệp trong `messages`, trình biên dịch báo lỗi ngay (exhaustiveness checking).
+2. **Ba tùy chọn bảo vệ cho `fetch`:**
+   - `cache: "no-store"`: không bao giờ lấy kết quả cũ từ cache.
+   - `redirect: "error"`: từ chối mọi HTTP 3xx redirect lạ (tránh bị chuyển hướng sang trang HTML đăng nhập/lỗi rồi tưởng là phản hồi API).
+   - `signal: AbortSignal.timeout(7000)`: tự hủy request sau 7 giây để server không bị treo.
+3. **Không chỉ nhìn mã HTTP — phải kiểm tra cấu trúc JSON (Defensive Parsing):**
+   - Mã `503` từ một reverse proxy bị cấu hình sai có thể trả HTML hoặc `{}` chứ không phải FastAPI trả!
+   - Vì vậy `getHealth()` kiểm tra đúng từng trường: `response.status === 503 && body?.code === "DATABASE_UNAVAILABLE" && body?.details?.backend === "ok" && body?.details?.database === "unavailable"` mới kết luận `"database-down"`.
+   - Trong `catch (error)`:
+     - `signal.aborted` hoặc `error.name === "TimeoutError"` → `"timeout"`.
+     - `error instanceof SyntaxError` (lỗi từ `response.json()` khi body không phải JSON hợp lệ) → `"invalid"`.
+     - Các lỗi mạng khác (`TypeError` khi từ chối kết nối) → `"offline"`.
+4. **Suy luận trạng thái thành phần không đoán mò:** Khi `state` là `"offline"`, `"timeout"` hoặc `"invalid"`, trang chủ hiển thị PostgreSQL là **"Chưa xác định"** chứ không đoán là "Mất kết nối", vì chưa nhận được bằng chứng nào từ phía database.
+
+### 5.5. Ngữ nghĩa HTML & Khả năng truy cập (Accessibility)
+- Dùng `<header>`, `<main>`, `<section aria-live="polite">` (trình đọc màn hình tự thông báo nhẹ khi trạng thái cập nhật) và danh sách mô tả `<dl>` / `<dt>` / `<dd>` cho cặp *Tên dịch vụ – Trạng thái*.
+- Các SVG trang trí gắn `aria-hidden="true"` để trình đọc màn hình bỏ qua.
+
+---
+
+## 6. Kiểm thử tự động (Backend `pytest` + `httpx` & Frontend `node:test`)
+
+### 6.1. Tách rõ 2 loại test để chạy nhanh và biết lỗi ở tầng nào
+| Loại test | Thư mục / File | Cần PostgreSQL thật? | Mục đích |
+|---|---|---|---|
+| **API / Unit test** | [test_main.py](../backend/tests/api/test_main.py), [test_health.py](../backend/tests/api/test_health.py), [api.test.mjs](../frontend/src/lib/api.test.mjs) | Không | Kiểm tra hợp đồng OpenAPI, cấu trúc JSON, xử lý lỗi bằng mock — chạy cực nhanh ở mọi môi trường |
+| **Integration test** | [test_database.py](../backend/tests/integration/test_database.py), [test_migrations.py](../backend/tests/integration/test_migrations.py), [test_health_recovery.py](../backend/tests/integration/test_health_recovery.py) | Có | Kiểm tra kết nối thật với PostgreSQL, vòng đời session, migration 2 chiều và phục hồi kết nối thật |
+
+### 6.2. Test FastAPI trong bộ nhớ với `httpx.ASGITransport`
+```python
+async with app.router.lifespan_context(app):
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        response = await client.get("/api/v1/health")
+```
+- **Điểm cực kỳ quan trọng cần nhớ:** `httpx.ASGITransport` gọi thẳng vào app ASGI trong RAM (không cần bật `uvicorn`), nhưng **KHÔNG tự chạy `lifespan`**. Nếu quên bọc `async with app.router.lifespan_context(app):`, `app.state.session_factory` sẽ không tồn tại và test sẽ lỗi `AttributeError`.
+- Trong [backend/pytest.ini](../backend/pytest.ini): `pythonpath = .` và `testpaths = tests` giúp chạy `pytest` từ `backend/` nhận ngay `from app.main import app` mà không phải cài gói hay chỉnh `PYTHONPATH`.
+
+### 6.3. Mocking có kiểm soát (Python & Node.js)
+- **Python (`unittest.mock.patch`):**
+  - `with patch("psycopg.connect", side_effect=psycopg.OperationalError("private connection details")) as connect:` thay thế tạm hàm mở kết nối của driver PostgreSQL bằng lỗi giả lập.
+  - `connect.assert_not_called()` chứng minh bằng chứng cứng: lúc FastAPI khởi động (vào `lifespan`), không có cuộc gọi kết nối DB nào xảy ra.
+  - Khi thoát khối `with patch(...)`, hàm `psycopg.connect` thật tự động được khôi phục → dùng ngay để kiểm chứng phục hồi từ `503` sang `200` trên cùng một app ([test_health_recovery.py](../backend/tests/integration/test_health_recovery.py)).
+- **Node.js tích hợp sẵn (`node:test` trong [api.test.mjs](../frontend/src/lib/api.test.mjs)):**
+  - `t.mock.method(globalThis, "fetch", async () => ...)`: thay tạm `fetch` chỉ trong phạm vi 1 test và tự khôi phục khi test kết thúc.
+  - `t.after(...)`: đăng ký hàm dọn dẹp (khôi phục `process.env.BACKEND_URL` về giá trị cũ) đảm bảo chạy ngay cả khi assertion bên trong test thất bại, tránh test trước làm hỏng test sau.
+  - `assert.equal` / `assert.ok` từ `node:assert/strict` so sánh chặt (`===`).
+
+---
+
+## 7. 10 câu tự kiểm tra để biết mình đã nắm chắc toàn bộ nền tảng
+
+Tự trả lời thành lời (không nhìn code); câu nào ngập ngừng thì đọc lại đúng mục tương ứng ở trên:
+
+1. Chạy `docker compose down` và `docker compose down -v` khác nhau thế nào với dữ liệu PostgreSQL?
+2. Tại sao `docker-compose.yml` dùng `127.0.0.1:5432:5432` và `$$POSTGRES_USER` (2 dấu `$`)?
+3. Vì sao route `health()` trong FastAPI viết bằng `def` thay vì `async def`, còn `engine.dispose()` trong `database_lifespan` lại phải bọc `run_in_threadpool`?
+4. `Engine`, `sessionmaker` và `Session` trong SQLAlchemy 2.0 khác nhau về số lượng và vòng đời thế nào?
+5. Hai cơ chế nào giúp FastAPI khởi động được khi PostgreSQL đang tắt và tự phục hồi khi PostgreSQL bật lại mà không cần restart backend?
+6. Khi sang Phase 2 viết model bảng đầu tiên trong `backend/app/models/`, cần làm thêm bước gì trong `alembic/env.py` để autogenerate nhận ra bảng đó?
+7. `test_migrations.py` làm thế nào để chạy `upgrade -> downgrade -> upgrade` trên PostgreSQL thật mà không làm bẩn schema `public`?
+8. Vì sao `page.tsx` gọi `await connection()`, vì sao `RefreshButton.tsx` phải có `"use client"`, và vì sao tab Network trình duyệt không thấy request trực tiếp tới FastAPI?
+9. Khi `GET /api/v1/health` trả HTTP `503` với body `{}` rỗng, `getHealth()` trả về `"database-down"` hay `"invalid"`? Tại sao?
+10. Khi test FastAPI bằng `httpx.ASGITransport`, điều gì xảy ra nếu quên bọc `async with app.router.lifespan_context(app):`?
+
+## 8. Hợp đồng lỗi JSON và exception handler — mục 1.6 (2026-12-21)
+
+**Vấn đề và kiến thức cần biết trước.** Cần hiểu HTTP status, exception Python, Pydantic và dependency `Depends`. Trước thay đổi, Health 503 đã có `{code, message, details}`, nhưng 404/422 dùng định dạng `detail` mặc định của framework và exception chưa xử lý có thể trả plain text 500. Client phải hiểu nhiều định dạng cho cùng một khái niệm lỗi.
+
+**So sánh cũ vs mới.** Nay [ErrorResponse](../backend/app/schemas/error.py) định nghĩa ba trường chung: `code` để chương trình phân loại, `message` để hiển thị, `details` để cung cấp dữ kiện có cấu trúc hoặc `null`. [main.py](../backend/app/main.py) đăng ký handler và khai báo schema OpenAPI cho 404/422/500. Health 200/503 vẫn giữ nguyên response và schema riêng, nên frontend cũ tiếp tục đọc được trạng thái DB. Thay đổi tương thích với client Health, nhưng client nào đọc `detail` mặc định cần chuyển sang ba trường mới.
+
+**Bản chất và nguyên lý.** Exception handler là hàm được framework gọi khi một loại exception thoát khỏi route hoặc dependency. Trong [core/errors.py](../backend/app/core/errors.py), `register_error_handlers()` đăng ký các loại `HTTPException`, `RequestValidationError`, `SQLAlchemyError` và `Exception`. Framework chọn handler theo loại exception; handler cụ thể cho SQLAlchemy có ưu tiên trước xử lý lỗi chung. Handler trả `JSONResponse` với HTTP status riêng, không biến mọi lỗi thành HTTP 200.
+
+**Luồng hoạt động và khái niệm mới.** Không tìm thấy route sẽ gây `starlette.exceptions.HTTPException`; đăng ký lớp này bao phủ cả lỗi router lẫn `fastapi.HTTPException` kế thừa nó. Dữ liệu đầu vào không hợp lệ gây `RequestValidationError` trước khi route thực hiện nghiệp vụ. Handler chỉ giữ `loc` (vị trí như `["body", "count"]`) và `type` (loại như `int_parsing`), bỏ `input`, `ctx` và message tùy chỉnh để không phản chiếu giá trị người dùng hay nội dung exception. Các lỗi nội bộ/DB trả thông báo cố định, không dùng `str(exc)`.
+
+**Pydantic và OpenAPI khác nhau thế nào?** `ErrorResponse(...).model_dump()` chuyển model đã được kiểm tra thành dict để `JSONResponse` mã hóa. `JsonValue` giới hạn details về các kiểu biểu diễn được bằng JSON. Khai báo `responses` trong FastAPI mô tả hợp đồng trên OpenAPI; nó không tự biến mọi exception thành schema đó. Vì vậy cần cả model, handler khi chạy và test response thực tế. Lỗi Health đã đúng hợp đồng nên không cần đổi sang kế thừa một lớp mới chỉ để tái cấu trúc.
+
+**Vì sao chọn cách này; lợi ích và đánh đổi.** Handler dùng thư viện đã có, tập trung cơ chế HTTP ở hạ tầng, không đưa tính điểm hay SQL vào route. Giữ headers của HTTPException để 405 vẫn có `Allow`, 429 vẫn có `Retry-After`. Đổi lại, thông báo HTTPException tùy chỉnh bị thay bằng tên status chuẩn; validation chi tiết hơn có thể cần bảng thông báo riêng sau này. SQLAlchemyError chung trả 500 `DATABASE_ERROR`, vì không đủ dữ kiện để kết luận mọi lỗi DB đều là mất kết nối. Health đã xác định không phục vụ được truy vấn nên tiếp tục trả 503 `DATABASE_UNAVAILABLE`.
+
+**Giới hạn và lỗi thường gặp.** Cần giữ debug tắt: middleware debug có thể trả traceback thay handler 500. Handler không thay được response đã gửi, cũng không xử lý sự cố khởi động hay lỗi proxy. Không trả nguyên `exc.errors()` vì có thể chứa dữ liệu đầu vào hoặc đối tượng không mã hóa được. Không chỉ kiểm tra status mà bỏ qua body và header. Không suy ra DB hoạt động từ việc test giả lập đạt.
+
+**Kiểm thử và tự thực hiện.** [test_errors.py](../backend/tests/api/test_errors.py) dùng `httpx.ASGITransport(..., raise_app_exceptions=False)` để quan sát response 500 thay vì ném lại exception vào test. Dependency override gây lỗi có kiểm soát và được khôi phục trong `finally`, tránh ảnh hưởng test sau. Route validation thử nghiệm nằm trong app riêng của test, không thêm endpoint sản phẩm. 12 ca mới và 3 test API cũ đạt; 8 test Node đạt. Toàn bộ backend có 3 test DB thất bại do môi trường, không bị xóa, sửa hay đánh dấu skip.
+
+Bài tập: tự viết lại handler 404 và test so sánh đúng ba khóa JSON; giải thích vì sao chỉ thêm `responses` không thay đổi runtime; dự đoán HTTP 500 khi `get_session` ném `RuntimeError` khác lỗi `SQLAlchemyError` ở `code` nào; giải thích vì sao phải giữ `Allow` khi đổi body 405. Chạy `pytest tests/api -q` trong backend để tự kiểm chứng. Liên hệ `docs/quy_tac.md` — Giai đoạn 4: FastAPI và Giai đoạn 10: Docker, kiểm thử và triển khai.
