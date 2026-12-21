@@ -41,7 +41,16 @@ Frontend không chứa công thức tính điểm hay dữ liệu game nhúng c�
 - Migration: `cd backend && alembic upgrade head`
 - Lint/test frontend: theo scripts trong `frontend/package.json`
 
+## Git cho từng chức năng
+
+1. Trước khi làm, kiểm tra trạng thái Git và đồng bộ nhánh `develop` với `origin/develop` bằng fast-forward. Giữ nguyên thay đổi riêng của người dùng.
+2. Khi chức năng đạt tiêu chí hoàn thành và các kiểm tra liên quan đã đạt, chỉ stage thay đổi thuộc chức năng đó. Kiểm tra diff đã stage để tránh đưa lên bí mật hoặc thay đổi ngoài phạm vi.
+3. Tự động tạo commit với tiêu đề và nội dung bằng tiếng Việt có dấu, mô tả cụ thể thay đổi. Ví dụ `Thêm kiểm thử khởi động FastAPI`.
+4. Tự động chạy `git push -u origin develop` trước khi báo cáo, không cần hỏi lại từng lần. Không tự push lên `main`, không force-push.
+5. Xác minh mã commit trên `origin/develop` bằng `git ls-remote origin refs/heads/develop`. Nếu đồng bộ hoặc push thất bại, giữ nguyên công việc và báo rõ lỗi.
+
 ## Khi làm xong
 
 Báo cáo gồm: file đã tạo/sửa (đường dẫn đầy đủ), từng tiêu chí hoàn thành kèm bằng chứng, kết quả test thật
 (test nào chạy, test nào bỏ qua hoặc không chạy được), điểm chưa chắc chắn, việc phát hiện nhưng không làm.
+Ghi rõ nhánh, mã commit và kết quả push. Nếu chưa commit hoặc chưa push, nêu lý do.
