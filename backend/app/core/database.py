@@ -3,7 +3,7 @@ from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
-from sqlalchemy import URL, Engine, create_engine, select
+from sqlalchemy import URL, create_engine
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 from starlette.concurrency import run_in_threadpool
 
@@ -23,11 +23,6 @@ def database_url() -> URL:
     )
 
 
-def _connect(engine: Engine) -> None:
-    with engine.connect() as connection:
-        connection.execute(select(1)).scalar_one()
-
-
 @asynccontextmanager
 async def database_lifespan(app: FastAPI) -> AsyncIterator[None]:
     engine = create_engine(
@@ -36,14 +31,11 @@ async def database_lifespan(app: FastAPI) -> AsyncIterator[None]:
         hide_parameters=True,
         connect_args={"connect_timeout": 5},
     )
+    app.state.session_factory = sessionmaker(bind=engine)
     try:
-        await run_in_threadpool(_connect, engine)
-        app.state.session_factory = sessionmaker(bind=engine)
-        try:
-            yield
-        finally:
-            del app.state.session_factory
+        yield
     finally:
+        del app.state.session_factory
         await run_in_threadpool(engine.dispose)
 
 

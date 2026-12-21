@@ -1,6 +1,6 @@
 # Arknights: Endfield AI Team Builder
 
-FastAPI và Alembic dùng chung cấu hình PostgreSQL qua SQLAlchemy 2.0 và Psycopg 3. Khi khởi động, ứng dụng kiểm tra kết nối bằng `SELECT 1` và dừng nếu không truy cập được database. Health API và Next.js chưa triển khai.
+FastAPI và Alembic dùng chung cấu hình PostgreSQL qua SQLAlchemy 2.0 và Psycopg 3. FastAPI có thể khởi động khi PostgreSQL chưa sẵn sàng. [Health API](docs/health.md) kiểm tra lại kết nối ở mỗi yêu cầu.
 
 ## Backend FastAPI trên Windows
 
@@ -22,7 +22,7 @@ Set-Location backend
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
-Mở [Swagger UI](http://127.0.0.1:8000/docs) hoặc [OpenAPI JSON](http://127.0.0.1:8000/openapi.json). Danh sách API nghiệp vụ hiện còn trống. Nhấn Ctrl+C để dừng server.
+Mở [Health API](http://127.0.0.1:8000/api/v1/health), [Swagger UI](http://127.0.0.1:8000/docs) hoặc [OpenAPI JSON](http://127.0.0.1:8000/openapi.json). Nhấn Ctrl+C để dừng server.
 
 ## Migration với Alembic
 
@@ -40,7 +40,7 @@ Test `tests/integration/test_migrations.py` cần quyền tạo schema. Test ch�
 
 ## PostgreSQL trên Windows
 
-Mở PowerShell 7 tại thư mục gốc dự án. Khởi động PostgreSQL trước khi chạy backend hoặc test tích hợp. Cần Git và Docker Desktop đang chạy Linux containers. Kiểm tra công cụ bằng các lệnh sau.
+Mở PowerShell 7 tại thư mục gốc dự án. Khởi động PostgreSQL trước khi chạy migration hoặc test tích hợp. Để kiểm tra lúc DB chưa sẵn sàng, chỉ chạy lệnh Uvicorn từ thư mục `backend` với cùng cấu hình kết nối. Cần Git và Docker Desktop đang chạy Linux containers. Kiểm tra công cụ bằng các lệnh sau.
 
 ```powershell
 git --version
