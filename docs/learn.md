@@ -366,3 +366,40 @@ Bài tập: tự viết lại handler 404 và test so sánh đúng ba khóa JSON
 1. Chạy `git check-ignore -v --no-index .env` và `git check-ignore -v --no-index .env.example`, giải thích vì sao lệnh thứ hai cho thấy quy tắc phủ định `!`.
 2. Giải thích vì sao sửa `docs/update.md` vẫn hiện trong `git status` dù `.gitignore` có dòng `docs/`.
 3. Chạy `pytest -v tests/unit/test_repo_setup.py` trong `backend/` để xác nhận 3/3 ca đạt. Liên hệ `docs/quy_tac.md` — Giai đoạn 0: Nền tảng phát triển phần mềm.
+
+## 11. Dựng môi trường từ thư mục clone sạch, thư mục rỗng trong Git và kiểm thử `README.md` — mục 1.10 (2026-12-21)
+
+**Kiến thức / chủ đề kỹ thuật:** Vì sao Git không lưu thư mục rỗng (`.gitkeep` / `README.md` giữ thư mục), khác biệt `npm ci` vs `npm install`, cách kiểm chứng thực nghiệm hướng dẫn cài đặt (NFR-08) trên bản `git clone` sạch, và kiểm thử tự động liên kết tài liệu.
+
+**Kiến thức cần biết trước:** `git clone`, `npm ci`, `package-lock.json`, `venv`, Docker Compose, Next.js `build` vs `dev`/`start`.
+
+**So sánh cũ vs mới:**
+- **Cách cũ (trước mục 1.10):** `README.md` chỉ hướng dẫn Backend FastAPI và PostgreSQL, chưa có bước cài/chạy Frontend Next.js, thiếu tuyên bố công cụ không chính thức, còn liên kết gãy tới `quy_tac_cau_truc_thu_muc.md` ở gốc, và chưa từng chạy thử trên một thư mục `git clone` sạch — dẫn tới lỗi ẩn: thư mục `data/` và `scripts/` biến mất khi người khác clone repo, làm `test_repo_setup.py` báo lỗi ngay lúc chạy `pytest`.
+- **Cách mới (sau mục 1.10):**
+  1. [README.md](../README.md) có tuyên bố công cụ không chính thức ngay đầu trang, hướng dẫn 4 bước liền mạch (PostgreSQL → Backend → Frontend → Xác minh) và toàn bộ liên kết đều trỏ tới file đang tồn tại.
+  2. [data/imports/README.md](../data/imports/README.md) (tận dụng đúng ngoại lệ `!/data/imports/**/README.md` sẵn có trong `.gitignore`) và [scripts/.gitkeep](../scripts/.gitkeep) giúp mọi bản `git clone` sạch tự động có đủ thư mục khung `data/` và `scripts/` mà không phải sửa yếu test cũ.
+  3. [backend/tests/unit/test_readme_setup.py](../backend/tests/unit/test_readme_setup.py) tự động khóa tuyên bố không chính thức, danh sách lệnh dựng cốt lõi và kiểm tra 0 liên kết file tương đối bị gãy.
+
+**Bản chất và nguyên lý hoạt động:**
+- **Git chỉ theo dõi file (blob), không theo dõi thư mục rỗng:** Cây đối tượng của Git (`tree`) chỉ tồn tại khi bên trong có ít nhất một file. Vì vậy một test vượt qua trên máy tác giả (nơi đã `mkdir data scripts` từ trước) vẫn có thể **thất bại ngay lập tức trên máy người khác sau khi `git clone`** — đó là lý do kiểm chứng trên thư mục clone sạch cực kỳ giá trị.
+- **`npm ci` vs `npm install` trong hướng dẫn dựng môi trường:** `npm ci` (clean install) cài chính xác phiên bản đã khóa trong `frontend/package-lock.json`, xóa `node_modules` cũ nếu có và **không** tự sửa `package-lock.json` → bảo đảm môi trường lặp lại 100% giữa các máy, khác với `npm install` có thể cập nhật lockfile ngoài ý muốn.
+- **Đọc HTML UTF-8 trong PowerShell 5.1:** Khi kiểm tra trang tiếng Việt qua `Invoke-WebRequest` trong Windows PowerShell 5.1, thuộc tính `.Content` đôi khi giải mã sai bảng mã mặc định; đọc qua `[System.Text.Encoding]::UTF8.GetString($resp.RawContentStream.ToArray())` luôn giữ đúng dấu tiếng Việt.
+
+**File và đoạn code liên quan:**
+- [README.md](../README.md) — tuyên bố công cụ không chính thức và quy trình dựng 4 bước
+- [docs/health.md](../docs/health.md) — cập nhật bằng chứng kiểm chứng trên PostgreSQL thật
+- [data/imports/README.md](../data/imports/README.md) & [scripts/.gitkeep](../scripts/.gitkeep) — giữ khung thư mục khi clone sạch
+- [backend/tests/unit/test_readme_setup.py](../backend/tests/unit/test_readme_setup.py) — 3 unit test khóa README và liên kết
+
+**Lợi ích thực tế và đánh đổi / giới hạn:**
+- **Lợi ích:** Người mới làm theo đúng `README.md` trên thư mục sạch dựng được đủ DB + Backend + Frontend và chạy xanh `27/27` backend + `8/8` Node trong `70.3` giây (`1.17` phút).
+- **Đánh đổi / giới hạn:** `test_readme_setup.py` kiểm tra hợp đồng văn bản và liên kết trong `README.md`, không tự động clone/build mỗi lần chạy `pytest` (vì quá chậm cho unit test); khi đổi lệnh dựng lớn vẫn cần chạy lại bài kiểm tra clone sạch.
+
+**Lỗi thường gặp cần tránh:**
+- Đổi vị trí hoặc xóa file tài liệu nhưng quên cập nhật liên kết trong `README.md` (giờ đã có `test_readme_relative_file_links_exist` bắt lỗi ngay).
+- Chỉ test trên thư mục đang làm việc (vốn có sẵn `.venv`, `node_modules`, thư mục rỗng) rồi tưởng người khác clone về cũng chạy được.
+
+**Tự kiểm tra:**
+1. Giải thích vì sao một thư mục rỗng tạo bằng `mkdir` không xuất hiện trong `git status` và làm thế nào để Git giữ thư mục đó.
+2. Nêu 2 điểm khác nhau giữa `npm ci` và `npm install`.
+3. Chạy `pytest -v tests/unit/test_readme_setup.py` trong `backend/`, rồi thử sửa tạm 1 link trong `README.md` sang tên file không tồn tại để thấy test lập tức báo `FAILED`. Liên hệ `docs/quy_tac.md` — Giai đoạn 0 và Giai đoạn 10.

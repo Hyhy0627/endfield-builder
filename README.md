@@ -1,28 +1,79 @@
 # Arknights: Endfield AI Team Builder
 
-FastAPI và Alembic dùng chung cấu hình PostgreSQL qua SQLAlchemy 2.0 và Psycopg 3. FastAPI có thể khởi động khi PostgreSQL chưa sẵn sàng. [Health API](docs/health.md) kiểm tra lại kết nối ở mỗi yêu cầu.
+> **Tuyên bố công cụ không chính thức:** Đây là công cụ cộng đồng **không chính thức**, không trực thuộc, không được tài trợ hay xác nhận bởi Gryphline, Hypergryph hoặc SKPORT. Ứng dụng **không** yêu cầu tài khoản game, mật khẩu, cookie hay token, và chỉ sử dụng dữ liệu mẫu hoặc dữ liệu đã xác minh quyền sử dụng theo [sổ xác minh nguồn dữ liệu](docs/data-source.md).
 
-## Backend FastAPI trên Windows
+Ứng dụng web gồm **Frontend Next.js**, **Backend FastAPI** (SQLAlchemy 2.0 + Psycopg 3 + Alembic) và **PostgreSQL 17** trên Docker Compose. FastAPI có thể khởi động ngay cả khi PostgreSQL chưa sẵn sàng; [Health API](docs/health.md) kiểm tra lại kết nối ở mỗi yêu cầu.
 
-Dùng PowerShell 7 tại thư mục gốc dự án và Python 3.13. Lần đầu thiết lập trên máy mới, chạy các lệnh sau.
+## Yêu cầu công cụ (Windows)
+
+Cần PowerShell (5.1 hoặc PowerShell 7), Git, Docker Desktop đang chạy **Linux containers**, Python 3.13 và Node.js 24+ (kèm npm). Kiểm tra nhanh tại thư mục gốc dự án:
+
+```powershell
+git --version
+docker version
+docker compose version
+py -3.13 --version
+node --version
+npm --version
+```
+
+Xem [.env.example](.env.example) để biết danh sách biến môi trường mẫu. Không tạo hay commit bí mật vào Git.
+
+## Dựng nhanh môi trường từ thư mục sạch (< 15 phút)
+
+### Bước 1. Khởi động PostgreSQL 17 bằng Docker Compose
+
+Mở PowerShell tại thư mục gốc dự án. Mặc định, PostgreSQL 17 dùng database và tài khoản `endfield`, chỉ mở cổng cục bộ `127.0.0.1:5432` (nếu cổng bận, đặt `$env:POSTGRES_PORT = '5433'` trước khi chạy).
+
+Nhập mật khẩu riêng cho lần khởi tạo đầu tiên (nhập ẩn trong phiên PowerShell, không cần ghi file `.env` hay lưu lịch sử lệnh; dùng lại cùng mật khẩu cho các lần kết nối sau):
+
+```powershell
+$env:POSTGRES_PASSWORD = Read-Host 'Mật khẩu PostgreSQL cục bộ' -MaskInput
+docker compose config --quiet
+docker compose up -d --wait
+docker compose ps
+docker compose exec -T db psql -U endfield -d endfield -c "SELECT 1;"
+```
+
+Xác nhận dịch vụ `db` có trạng thái `healthy` và câu truy vấn trả về `1`. Nếu mật khẩu trống khi khởi tạo lần đầu, image PostgreSQL sẽ từ chối khởi tạo.
+
+### Bước 2. Thiết lập và chạy Backend FastAPI
+
+Chạy trong **cùng phiên PowerShell ở Bước 1** (để giữ sẵn biến `$env:POSTGRES_PASSWORD` và `$env:POSTGRES_PORT` nếu có; backend không tự đọc file `.env`):
 
 ```powershell
 Set-Location backend
 py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-```
-
-Nếu đã có môi trường ảo từ trước, chạy lại lệnh cài `requirements.txt` trong `backend`. Từ thư mục này, chạy `Set-Location ..` rồi làm theo [hướng dẫn PostgreSQL](#postgresql-trên-windows). Sau khi dịch vụ `db` báo `healthy`, chạy các lệnh sau trong **cùng phiên PowerShell** để dùng chung biến môi trường. Backend kết nối tới `127.0.0.1` qua cổng `POSTGRES_PORT` và không tự đọc file `.env`.
-
-```powershell
-Set-Location backend
 .\.venv\Scripts\python.exe -m pip check
 .\.venv\Scripts\python.exe -m alembic upgrade head
 .\.venv\Scripts\python.exe -m pytest -q
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
-Mở [Health API](http://127.0.0.1:8000/api/v1/health), [Swagger UI](http://127.0.0.1:8000/docs) hoặc [OpenAPI JSON](http://127.0.0.1:8000/openapi.json). Nhấn Ctrl+C để dừng server.
+Mở [Health API](http://127.0.0.1:8000/api/v1/health), [Swagger UI](http://127.0.0.1:8000/docs) hoặc [OpenAPI JSON](http://127.0.0.1:8000/openapi.json). Nhấn `Ctrl+C` để dừng backend.
+
+*(Để kiểm tra hành vi khi DB tắt, chỉ cần chạy riêng lệnh `uvicorn` ở trên khi PostgreSQL đang dừng — `/api/v1/health` sẽ trả `503` an toàn theo [docs/health.md](docs/health.md).)*
+
+### Bước 3. Thiết lập và chạy Frontend Next.js
+
+Mở **phiên PowerShell thứ 2** tại thư mục gốc dự án. Biến `BACKEND_URL` chỉ đọc ở phía server Next.js (mặc định `http://127.0.0.1:8000`, xem [.env.example](.env.example)):
+
+```powershell
+Set-Location frontend
+npm ci
+node --test src/lib/api.test.mjs
+npm run lint
+npm run build
+$env:BACKEND_URL = 'http://127.0.0.1:8000'
+npm run dev
+```
+
+### Bước 4. Xác minh toàn bộ hệ thống
+
+1. Mở [http://127.0.0.1:3000](http://127.0.0.1:3000) trên trình duyệt.
+2. Kiểm tra mục **FastAPI** và **PostgreSQL** cùng hiển thị **Hoạt động**.
+3. Bấm **Kiểm tra lại** để xác nhận giờ kiểm tra cập nhật mà không lỗi.
 
 ## Migration với Alembic
 
@@ -37,30 +88,6 @@ Chạy từ `backend` trong cùng phiên PowerShell đã cấu hình PostgreSQL.
 Khi thêm bảng, cho model kế thừa `Base` từ `app.core.database` và nhập module model trong `alembic/env.py` để nạp metadata. Dùng `alembic revision --autogenerate -m "mo_ta_thay_doi"` trong môi trường ảo, kiểm tra cả hai chiều trước khi áp dụng. Không sửa revision đã áp dụng.
 
 Test `tests/integration/test_migrations.py` cần quyền tạo schema. Test chạy nâng, hạ rồi nâng lại trong schema riêng và hoàn tác giao dịch khi đóng kết nối. Chỉ chạy `alembic downgrade base` thủ công trên DB thử nghiệm trống vì các revision sau có thể xóa dữ liệu.
-
-## PostgreSQL trên Windows
-
-Mở PowerShell 7 tại thư mục gốc dự án. Khởi động PostgreSQL trước khi chạy migration hoặc test tích hợp. Để kiểm tra lúc DB chưa sẵn sàng, chỉ chạy lệnh Uvicorn từ thư mục `backend` với cùng cấu hình kết nối. Cần Git và Docker Desktop đang chạy Linux containers. Kiểm tra công cụ bằng các lệnh sau.
-
-```powershell
-git --version
-docker version
-docker compose version
-```
-
-Xem [cấu hình mẫu](.env.example) để biết tên biến. Mặc định, PostgreSQL 17 dùng database và tài khoản `endfield`, chỉ mở cổng `127.0.0.1:5432`. Nếu cổng đang bận, đặt `$env:POSTGRES_PORT = '5433'` trước khi chạy.
-
-Người vận hành cung cấp mật khẩu riêng cho lần khởi tạo đầu tiên. Dùng cùng mật khẩu khi kết nối lại. Có thể nhập ẩn trong phiên PowerShell, không cần tạo file `.env` hoặc ghi giá trị vào lịch sử lệnh.
-
-```powershell
-$env:POSTGRES_PASSWORD = Read-Host 'Mật khẩu PostgreSQL cục bộ' -MaskInput
-docker compose config --quiet
-docker compose up -d --wait
-docker compose ps
-docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT 1;"'
-```
-
-Kiểm tra dịch vụ `db` có trạng thái `healthy` và câu truy vấn trả về `1`. Nếu mật khẩu trống khi tạo database lần đầu, image PostgreSQL sẽ từ chối khởi tạo. Tránh chia sẻ đầu ra cấu hình chứa giá trị bí mật.
 
 ## Dừng và chạy lại
 
@@ -85,7 +112,9 @@ Lệnh `-v` xóa cả named volume `pgdata`; tránh dùng lệnh này nếu cầ
 ## Tài liệu dự án
 
 - [Đặc tả và backlog v3](docs/endfield_ai_team_builder_v3.md#backlog)
-- [Nhật ký thay đổi và bài học](docs/update.md)
+- [Hợp đồng Health API và định dạng lỗi](docs/health.md)
+- [Nhật ký thay đổi mã nguồn](docs/update.md)
+- [Kiến thức cốt lõi cần nắm chắc](docs/learn.md)
+- [Quy chuẩn học tập và nhật ký](docs/quy_tac.md)
 - [Xác minh nguồn dữ liệu](docs/data-source.md)
-- [Quy tắc cấu trúc và quy trình](quy_tac_cau_truc_thu_muc.md)
 - [Hướng dẫn cho AI](AGENTS.md)

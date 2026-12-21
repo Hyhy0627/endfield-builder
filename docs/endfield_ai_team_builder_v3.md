@@ -565,7 +565,7 @@ Chỉ triển khai phần phụ thuộc sau khi người phụ trách chốt quy
 
 #### Phase 1 · Nền tảng
 
-**Đối chiếu ngày 2026-12-21.** Đã có bằng chứng cho 8 mục (`1.1`, `1.3`, `1.4`, `1.5`, `1.6`, `1.7`, `1.8`, `1.9`). Mục `1.1` đạt tiêu chí Git sạch, có `AGENTS.md` ở gốc, xác minh `git check-ignore --no-index .env` và 3 test kiểm tra khung repo (`test_repo_setup.py`), toàn bộ backend `24/24` đạt. Mục `1.2` chờ người phụ trách duyệt D1. Mục `1.3` đã kiểm chứng thực tế `docker compose up -d --wait`, giữ dữ liệu trong `pgdata` qua chu kỳ `down`/`up` và xóa sạch volume thử nghiệm bằng `down -v`. Mục `1.10` chưa có kết quả dựng môi trường sạch và tuyên bố công cụ không chính thức trong README.
+**Đối chiếu ngày 2026-12-21.** Đã có bằng chứng cho 9/10 mục (`1.1`, `1.3`, `1.4`, `1.5`, `1.6`, `1.7`, `1.8`, `1.9`, `1.10`). Chỉ còn duy nhất mục `1.2` chờ người phụ trách duyệt D1 trong `docs/data-source.md`. Mục `1.10` đã bổ sung tuyên bố công cụ không chính thức, quy trình dựng 4 bước gồm cả Frontend Next.js vào `README.md`, đồng bộ `docs/health.md`, thêm `data/imports/README.md` và `scripts/.gitkeep` để clone sạch không thiếu thư mục khung, và chạy thử dựng trọn bộ từ thư mục clone sạch trong `70.3` giây (`1.17` phút < `15` phút) với `27/27` backend + `8/8` Node + `lint`/`build` + HTTP 200 sống trên `:8000` và `:3000`.
 
 | Trạng thái | Mã | Mức | Công việc và file gợi ý | Phụ thuộc | Tiêu chí hoàn thành |
 |---|---|---|---|---|---|
@@ -578,7 +578,7 @@ Chỉ triển khai phần phụ thuộc sau khi người phụ trách chốt quy
 | [x] 2026-12-21<br>e36b87f | 1.7 | MVP | **Khởi tạo Alembic**<br>`alembic.ini, alembic/env.py, revision đầu rỗng` | 1.3, 1.4 | `alembic upgrade head` rồi `downgrade base` chạy trên DB trống. Test tự động chạy cả hai chiều. |
 | [x] 2026-12-21<br>025c3ce | 1.8 | MVP | **Khởi tạo Next.js (React, TypeScript, Tailwind)**<br>`frontend/ (sinh tự động)` | 1.1 | `npm run build` và lint đạt. Trang mặc định chạy. Không thêm thư viện ngoài trình khởi tạo. |
 | [x] 2026-12-21<br>a6f1e57 | 1.9 | MVP | **Trang trạng thái hệ thống**<br>`frontend/src/app/page.tsx, lib/api.ts, components/ui/RefreshButton.tsx, lib/api.test.mjs, .env.example` | 1.5, 1.8 | Trang chủ hiển thị trạng thái backend và database gọi từ server. 503, lỗi mạng và quá thời gian đều hiển thị lỗi rõ, không sập trang. Nút kiểm tra lại hoạt động. Test Node chạy được. |
-| [ ] | 1.10 | MVP | **README chạy môi trường (NFR-08)**<br>`README.md, docs/health.md` | 1.5, 1.9 | Người khác làm theo README dựng được môi trường trên thư mục sạch trong dưới 15 phút. README nêu rõ đây là công cụ không chính thức. |
+| [x] 2026-12-21<br>dựng thư mục sạch 70.3s (1.17 phút) + 27/27 BE + 8/8 FE | 1.10 | MVP | **README chạy môi trường (NFR-08)**<br>`README.md, docs/health.md, tests/unit/test_readme_setup.py, data/imports/README.md, scripts/.gitkeep` | 1.5, 1.9 | Người khác làm theo README dựng được môi trường trên thư mục sạch trong dưới 15 phút. README nêu rõ đây là công cụ không chính thức. |
 
 <a id="phase-2"></a>
 

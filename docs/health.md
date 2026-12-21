@@ -28,4 +28,6 @@ Schema `ErrorResponse` được khai báo trong OpenAPI cho 404/422/500. Health 
 
 Handlers áp dụng khi lỗi xảy ra trước lúc gửi response; không thể thay body đã gửi trong streaming/background task, lỗi khởi động hoặc lỗi từ proxy. Giữ `debug=False` (mặc định hiện tại) để Starlette không trả traceback debug. Không tự chuyển mọi lỗi SQLAlchemy thành 503 vì lỗi truy vấn cũng có thể là lỗi lập trình.
 
-Kiểm chứng ngày 2026-12-21: `pytest tests/api -q --tb=short` từ `backend/` đạt 15/15; `node --test frontend/src/lib/api.test.mjs` từ gốc đạt 8/8. `pytest -q --tb=no` đạt 15, thất bại 3 test DB vì PostgreSQL không chạy; Docker engine chưa hoạt động. Đây là kiểm chứng hợp đồng bằng giả lập, chưa xác minh DB thật trong lần này.
+Kiểm chứng ngày 2026-12-21 (lúc triển khai 1.6): `pytest tests/api -q --tb=short` từ `backend/` đạt 15/15; `node --test frontend/src/lib/api.test.mjs` từ gốc đạt 8/8; khi đó 3 test DB chưa đạt do Docker engine chưa bật.
+
+Kiểm chứng bổ sung ngày 2026-12-21 (sau khi bật Docker PostgreSQL 17 ở mục 1.3 và 1.1): toàn bộ test tích hợp DB (`test_database.py`, `test_migrations.py`, `test_health_recovery.py`, `test_postgres_compose.py`) cùng toàn bộ test API/unit backend đều đạt trên PostgreSQL thật, xác nhận Health API trả 200 khi DB sẵn sàng và tự phục hồi từ 503 về 200 không cần khởi động lại backend.

@@ -2,6 +2,74 @@
 
 Đọc mục mới nhất trước. Quy chuẩn và mẫu ghi nhật ký xem tại [docs/quy_tac.md](quy_tac.md#phan-2-nhat-ky). [Backlog v3](endfield_ai_team_builder_v3.md#backlog) ghi việc cần làm. Chỉ ghi khi có thay đổi code (mã nguồn, cấu hình chạy, database, API, test); không cần ghi cho thay đổi riêng file `.md`.
 
+## [2026-12-21] — Mục 1.10: README chạy môi trường trên thư mục sạch (NFR-08)
+
+- **Phiên bản/Commit:** Chưa có tại thời điểm ghi; tra commit chứa mục nhật ký này trên nhánh `develop`.
+- **Trạng thái:** Hoàn thành
+- **Mức độ ảnh hưởng:** LOW
+- **Phạm vi:** Docs / DevOps / Backend
+- **Loại thay đổi:** ADD / MODIFY / FIX
+
+### 1. Mục tiêu
+Hoàn tất mục `1.10` (NFR-08): bổ sung tuyên bố công cụ không chính thức và hướng dẫn dựng đủ cả 3 lớp (PostgreSQL → Backend FastAPI → Frontend Next.js) trong `README.md`, đồng bộ `docs/health.md`, thêm unit test khóa nội dung/liên kết README và chạy kiểm chứng dựng thực tế trên một thư mục clone sạch hoàn toàn trong dưới 15 phút.
+
+### 2. Chi tiết thay đổi
+
+| Loại | File / Thành phần | Nội dung trước | Nội dung sau |
+|---|---|---|---|
+| MODIFY | `README.md` | Thiếu tuyên bố công cụ không chính thức, thiếu hướng dẫn chạy Frontend Next.js (`npm ci`, `BACKEND_URL`, `npm run dev`), có link gãy tới `quy_tac_cau_truc_thu_muc.md`. | Bổ sung tuyên bố công cụ cộng đồng không chính thức (không liên kết Gryphline/Hypergryph/SKPORT, không yêu cầu tài khoản/cookie/token game); tổ chức lại thành quy trình 4 bước từ thư mục sạch gồm PostgreSQL, Backend FastAPI, Frontend Next.js và bước xác minh; sửa toàn bộ liên kết tài liệu sang các file đang tồn tại. |
+| MODIFY | `docs/health.md` | Dòng kiểm chứng cuối vẫn ghi 3 test DB thất bại do Docker chưa chạy. | Bổ sung ghi nhận kiểm chứng thành công các test tích hợp DB và phục hồi Health 503 → 200 trên PostgreSQL 17 thật. |
+| ADD | `backend/tests/unit/test_readme_setup.py` | Chưa có test kiểm tra nội dung và liên kết README. | Thêm 3 unit test: kiểm tra tuyên bố không chính thức & không đòi bí mật game, kiểm tra đủ lệnh dựng full-stack, và quét xác nhận 100% liên kết file tương đối trong `README.md` tồn tại thật. |
+| ADD / FIX | `data/imports/README.md`, `scripts/.gitkeep` | `data/` và `scripts/` rỗng nên biến mất sau `git clone`, khiến `test_repo_setup.py` báo lỗi khi dựng từ thư mục sạch. | Thêm file giữ thư mục (`data/imports/README.md` vốn đã có ngoại lệ trong `.gitignore` và `scripts/.gitkeep`) để mọi bản clone sạch giữ nguyên khung thư mục gốc mà không sửa test cũ. |
+| MODIFY | `docs/endfield_ai_team_builder_v3.md` | Mục 1.10 ở trạng thái `[ ]`, Phase 1 có 8 mục đạt. | Đánh dấu `[x]` mục 1.10 kèm bằng chứng dựng thư mục sạch `70.3s` (`1.17` phút), cập nhật Phase 1 lên `9/10` mục đạt. |
+| MODIFY | `docs/learn.md` | Có 10 mục kiến thức (tới mục 1.1). | Bổ sung mục 11 giải thích bài học từ kiểm chứng clone sạch (Git không theo dõi thư mục rỗng, `npm ci` vs `npm install`, đo NFR-08 thực nghiệm) và so sánh cũ vs mới. |
+| MODIFY | `docs/quy_tac.md` | Bảng tổng quan mục 10 ghi Frontend `Một phần`, Automated tests `24/24`. | Cập nhật `Frontend Next.js` (`Đã xác minh 2026-12-21`: `npm ci`, `8/8` Node test, `lint`, `build` và HTTP 200 sống) và `Automated tests` (`27/27` backend + `8/8` Node). |
+| MODIFY | `docs/update.md` | Mục mới nhất là 1.1. | Thêm mục nhật ký `[2026-12-21]` cho mục 1.10. |
+
+### 3. Tác động kỹ thuật
+- Frontend: Không thay đổi mã nguồn; đã kiểm chứng `npm ci`, `node --test src/lib/api.test.mjs` (`8/8`), `npm run lint`, `npm run build` và render sống HTTP 200 trên `http://127.0.0.1:3000`.
+- Backend/API: Không thay đổi mã ứng dụng; thêm 3 unit test trong `backend/tests/unit/test_readme_setup.py`.
+- Database/migration: Không thay đổi schema hay revision; `alembic upgrade head` đạt trên bản clone sạch.
+- Thuật toán/AI & Nguồn dữ liệu: Không ảnh hưởng logic; nhắc rõ tuyên bố công cụ không chính thức và không yêu cầu thông tin đăng nhập game ngay đầu `README.md`.
+- Cấu hình/deployment: Không đổi `.gitignore` hay `docker-compose.yml`; thêm 2 file giữ thư mục `data/imports/README.md` và `scripts/.gitkeep` để clone sạch khớp cấu trúc mục 3.2.
+- Tương thích ngược: Hoàn toàn tương thích ngược.
+
+### 4. File bị ảnh hưởng
+- `README.md`
+- `docs/health.md`
+- `backend/tests/unit/test_readme_setup.py`
+- `data/imports/README.md`
+- `scripts/.gitkeep`
+- `docs/endfield_ai_team_builder_v3.md`
+- `docs/learn.md`
+- `docs/quy_tac.md`
+- `docs/update.md`
+
+### 5. Kiểm thử và xác minh
+- **Kiểm chứng dựng từ thư mục clone sạch** (`%TEMP%\a9e-clean-1-10`, không có sẵn `.venv`, `node_modules`, `.next` hay volume Docker):
+  - Lần chạy 1: phát hiện lỗi thật `test_repo_setup.py` thất bại vì `data/` và `scripts/` không tồn tại sau `git clone` → sửa bằng `data/imports/README.md` + `scripts/.gitkeep` (không sửa test cũ).
+  - Lần chạy 2:
+    - Bước 1 PostgreSQL (`docker compose up -d --wait` + `SELECT 1`): **OK** (`6.6s`).
+    - Bước 2 Backend (`venv` + `pip install -r requirements.txt` + `pip check` + `alembic upgrade head` + `pytest -q`): **27 passed in 1.22s** (`30.0s` cộng dồn).
+    - Bước 3 Frontend (`npm ci` + `node --test src/lib/api.test.mjs` 8/8 + `npm run lint` + `npm run build`): **OK** (`67.2s` cộng dồn).
+    - Bước 4 Kiểm tra HTTP sống: `GET http://127.0.0.1:8000/api/v1/health` → **200** `{"backend":"ok","database":"ok"}`; `GET http://127.0.0.1:3000` → **200** hiển thị `Trạng thái hệ thống`, `Hệ thống hoạt động bình thường`, `FastAPI`, `PostgreSQL`.
+    - **Tổng thời gian dựng sạch:** **`70.3` giây (`1.17` phút < `15` phút — đạt NFR-08)**.
+    - Dọn sạch tiến trình, `docker compose down -v` và xóa `%TEMP%\a9e-clean-1-10`.
+- **Kiểm tra verbose trên repo chính:**
+  - `pytest -v tests/unit/test_readme_setup.py` → **3 passed in 0.04s**.
+  - `pytest -v tests/unit tests/api` → **21 passed in 1.12s**.
+- Nội dung chưa kiểm chứng: Kiểm chứng trên máy Windows thứ hai chưa cài sẵn image Docker/cache pip-npm (trên máy hiện tại image `postgres:17-alpine` và cache mạng đã có sẵn một phần, vẫn còn biên dư lớn so với ngưỡng 15 phút).
+
+### 6. Rủi ro và lưu ý
+- Thời gian `70.3s` đo trên máy đã có sẵn Docker Desktop, Python 3.13, Node 24 và image `postgres:17-alpine`; trên máy hoàn toàn chưa tải image/gói, thời gian tải mạng sẽ tăng thêm nhưng các lệnh dựng trong `README.md` đã được xác minh chạy liền mạch từ đầu tới cuối.
+
+### 7. Tài liệu học liên quan
+- `docs/quy_tac.md` — Giai đoạn 0 (Git & môi trường) và Giai đoạn 10 (Docker, kiểm thử và triển khai).
+- `docs/learn.md` — Mục 11: Dựng môi trường từ thư mục clone sạch, thư mục rỗng trong Git và kiểm thử tài liệu `README.md` (mục 1.10).
+
+### 8. Việc còn lại
+- [ ] Phase 1 chỉ còn duy nhất mục `1.2` (người phụ trách tự duyệt quyết định `D1` dựa trên `docs/data-source.md`).
+
 ## [2026-12-21] — Mục 1.1: Khởi tạo Git và khung repo
 
 - **Phiên bản/Commit:** Chưa có tại thời điểm ghi; tra commit chứa mục nhật ký này trên nhánh `develop`.
