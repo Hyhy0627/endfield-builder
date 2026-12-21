@@ -73,7 +73,8 @@ Volume `pgdata` giữ dữ liệu sau khi dừng. Thay đổi biến khởi tạ
 
 ## Tài liệu dự án
 
-- [Đặc tả và kế hoạch v3](endfield_ai_team_builder_v3.md)
+- [Đặc tả và backlog v3](docs/endfield_ai_team_builder_v3.md#backlog)
+- [Nhật ký thay đổi và bài học](docs/update.md)
 - [Xác minh nguồn dữ liệu](docs/data-source.md)
 - [Quy tắc cấu trúc và quy trình](quy_tac_cau_truc_thu_muc.md)
 - [Hướng dẫn cho AI](AGENTS.md)

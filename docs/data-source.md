@@ -1,7 +1,7 @@
 # Nguồn dữ liệu Arknights: Endfield
 
 **Phase 1 · Xác minh nguồn cho FR-08 / US-07 và NFR-07**  
-Ngày kiểm tra theo máy dự án **2026-12-21**. Phạm vi gồm bản quốc tế, tài liệu tiếng Anh của Gryphline và SKPORT, theo [đặc tả v3.0, mục 2.1](../endfield_ai_team_builder_v3.md#du-lieu).
+Ngày kiểm tra theo máy dự án **2026-12-21**. Phạm vi gồm bản quốc tế, tài liệu tiếng Anh của Gryphline và SKPORT, theo [đặc tả v3.0, mục 2.1](endfield_ai_team_builder_v3.md#du-lieu).
 
 ## 1. Quyết định cho MVP
 

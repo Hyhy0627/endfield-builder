@@ -1,7 +1,7 @@
 # AGENTS.md
 
 Dự án: Arknights: Endfield AI Team Builder (web app: Next.js + FastAPI + PostgreSQL).
-Đặc tả gốc: docs/ (đặc tả v3.0 và các bản vá). Quy tắc cấu trúc đầy đủ: docs/project-structure.md.
+Đặc tả và backlog chính ở [mục 9 của v3](docs/endfield_ai_team_builder_v3.md#backlog). Nhật ký học tập ở [docs/update.md](docs/update.md). Đọc quy tắc đầy đủ trong `quy_tac_cau_truc_thu_muc.md` tại `docs/` hoặc gốc repo tùy vị trí hiện hành.
 
 ## Quy tắc bắt buộc
 
@@ -41,10 +41,17 @@ Frontend không chứa công thức tính điểm hay dữ liệu game nhúng c�
 - Migration: `cd backend && alembic upgrade head`
 - Lint/test frontend: theo scripts trong `frontend/package.json`
 
+## Nhật ký học tập bắt buộc
+
+- Mỗi lần thêm, sửa hoặc xóa mã, cấu hình, test hay tài liệu, cập nhật [docs/update.md](docs/update.md) trước khi commit và báo cáo. Tính nhật ký vào phạm vi công việc. Không ghi thêm khi chỉ đọc, giải thích hoặc chạy kiểm tra mà không thay đổi file.
+- Viết một mục tiếng Việt cho mỗi nhiệm vụ theo mẫu trong nhật ký. Ghi ngày, mã backlog nếu có, lý do, hành vi trước và sau, luồng dữ liệu qua các file hoặc hàm có liên kết, cách tự kiểm chứng, kết quả thực tế và phần chưa kiểm tra. Giải thích thuật ngữ mới bằng ví dụ trong dự án.
+- Giữ lịch sử cũ, không ghi bí mật hoặc dữ liệu cá nhân. Nếu chỉ hoàn thành một phần, ghi rõ giới hạn. Không bịa mã commit. Dùng lịch sử Git của nhật ký để truy ngược thay đổi.
+- Khi một mục backlog đạt đủ tiêu chí, cập nhật đúng dòng ở mục 9.4 của v3, ghi ngày và căn cứ. Bổ sung mã commit khi đã có, không tạo vòng lặp commit chỉ để ghi mã của chính nó.
+
 ## Git cho từng chức năng
 
 1. Trước khi làm, kiểm tra trạng thái Git và đồng bộ nhánh `develop` với `origin/develop` bằng fast-forward. Giữ nguyên thay đổi riêng của người dùng.
-2. Khi chức năng đạt tiêu chí hoàn thành và các kiểm tra liên quan đã đạt, chỉ stage thay đổi thuộc chức năng đó. Kiểm tra diff đã stage để tránh đưa lên bí mật hoặc thay đổi ngoài phạm vi.
+2. Khi chức năng đạt tiêu chí hoàn thành và các kiểm tra liên quan đã đạt, stage thay đổi thuộc chức năng cùng mục nhật ký tương ứng. Kiểm tra diff đã stage để tránh đưa lên bí mật hoặc thay đổi ngoài phạm vi.
 3. Tự động tạo commit với tiêu đề và nội dung bằng tiếng Việt có dấu, mô tả cụ thể thay đổi. Ví dụ `Thêm kiểm thử khởi động FastAPI`.
 4. Tự động chạy `git push -u origin develop` trước khi báo cáo, không cần hỏi lại từng lần. Không tự push lên `main`, không force-push.
 5. Xác minh mã commit trên `origin/develop` bằng `git ls-remote origin refs/heads/develop`. Nếu đồng bộ hoặc push thất bại, giữ nguyên công việc và báo rõ lỗi.
