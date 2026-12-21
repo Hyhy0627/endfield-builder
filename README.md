@@ -1,6 +1,6 @@
 # Arknights: Endfield AI Team Builder
 
-FastAPI kết nối PostgreSQL qua SQLAlchemy 2.0 và Psycopg 3. Khi khởi động, ứng dụng kiểm tra kết nối bằng `SELECT 1` và dừng nếu không truy cập được database. Migration, Health API và Next.js chưa triển khai.
+FastAPI và Alembic dùng chung cấu hình PostgreSQL qua SQLAlchemy 2.0 và Psycopg 3. Khi khởi động, ứng dụng kiểm tra kết nối bằng `SELECT 1` và dừng nếu không truy cập được database. Health API và Next.js chưa triển khai.
 
 ## Backend FastAPI trên Windows
 
@@ -17,11 +17,26 @@ Nếu đã có môi trường ảo từ trước, chạy lại lệnh cài `requ
 ```powershell
 Set-Location backend
 .\.venv\Scripts\python.exe -m pip check
+.\.venv\Scripts\python.exe -m alembic upgrade head
 .\.venv\Scripts\python.exe -m pytest -q
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
 Mở [Swagger UI](http://127.0.0.1:8000/docs) hoặc [OpenAPI JSON](http://127.0.0.1:8000/openapi.json). Danh sách API nghiệp vụ hiện còn trống. Nhấn Ctrl+C để dừng server.
+
+## Migration với Alembic
+
+Chạy từ `backend` trong cùng phiên PowerShell đã cấu hình PostgreSQL. Revision gốc `3d165599b720` chỉ đánh dấu phiên bản trong `alembic_version`. FastAPI không tự chạy migration khi khởi động.
+
+```powershell
+.\.venv\Scripts\python.exe -m alembic current
+.\.venv\Scripts\python.exe -m alembic history
+.\.venv\Scripts\python.exe -m alembic check
+```
+
+Khi thêm bảng, cho model kế thừa `Base` từ `app.core.database` và nhập module model trong `alembic/env.py` để nạp metadata. Dùng `alembic revision --autogenerate -m "mo_ta_thay_doi"` trong môi trường ảo, kiểm tra cả hai chiều trước khi áp dụng. Không sửa revision đã áp dụng.
+
+Test `tests/integration/test_migrations.py` cần quyền tạo schema. Test chạy nâng, hạ rồi nâng lại trong schema riêng và hoàn tác giao dịch khi đóng kết nối. Chỉ chạy `alembic downgrade base` thủ công trên DB thử nghiệm trống vì các revision sau có thể xóa dữ liệu.
 
 ## PostgreSQL trên Windows
 

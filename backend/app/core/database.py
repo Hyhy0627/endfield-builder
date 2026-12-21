@@ -4,8 +4,23 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from sqlalchemy import URL, Engine, create_engine, select
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 from starlette.concurrency import run_in_threadpool
+
+
+class Base(DeclarativeBase):
+    """Shared SQLAlchemy metadata for application tables and migrations."""
+
+
+def database_url() -> URL:
+    return URL.create(
+        "postgresql+psycopg",
+        username=os.getenv("POSTGRES_USER") or "endfield",
+        password=os.getenv("POSTGRES_PASSWORD"),
+        host="127.0.0.1",
+        port=int(os.getenv("POSTGRES_PORT") or "5432"),
+        database=os.getenv("POSTGRES_DB") or "endfield",
+    )
 
 
 def _connect(engine: Engine) -> None:
@@ -15,16 +30,11 @@ def _connect(engine: Engine) -> None:
 
 @asynccontextmanager
 async def database_lifespan(app: FastAPI) -> AsyncIterator[None]:
-    url = URL.create(
-        "postgresql+psycopg",
-        username=os.getenv("POSTGRES_USER") or "endfield",
-        password=os.getenv("POSTGRES_PASSWORD"),
-        host="127.0.0.1",
-        port=int(os.getenv("POSTGRES_PORT") or "5432"),
-        database=os.getenv("POSTGRES_DB") or "endfield",
-    )
     engine = create_engine(
-        url, pool_pre_ping=True, hide_parameters=True, connect_args={"connect_timeout": 5}
+        database_url(),
+        pool_pre_ping=True,
+        hide_parameters=True,
+        connect_args={"connect_timeout": 5},
     )
     try:
         await run_in_threadpool(_connect, engine)
