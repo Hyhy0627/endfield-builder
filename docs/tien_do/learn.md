@@ -499,6 +499,47 @@ Trước B.1, `test_repo_setup.py` kiểm tra các file bắt buộc và tên fi
 2. Giải thích vì sao PostgreSQL cần tạo thủ công `ix_sync_runs_data_source_id` dù cột đó đã có `ForeignKey`.
 3. Chạy `pytest -v tests/integration/test_version_source_models.py tests/integration/test_migrations.py` từ `backend/` (khi PostgreSQL đang chạy) để quan sát cả 4 ca ràng buộc và kiểm tra 2 chiều `upgrade`/`downgrade`. Liên hệ [quy_tac.md](../chung/quy_tac.md) — Giai đoạn 5 và Giai đoạn 6.
 
+## 14. Tách danh tính nhân vật (`operators`) khỏi dữ liệu theo phiên bản (`operator_versions`) — mục 2.2 (2026-12-21)
+
+**Kiến thức / chủ đề kỹ thuật:** Mô hình hóa dữ liệu theo phiên bản (identity table vs versioned snapshot table), `UniqueConstraint` tổ hợp `(operator_id, game_version_id)`, composite index theo thứ tự cột lọc (`game_version_id, rarity, element, profession`), và regex CHECK constraint trong PostgreSQL (`!~ '\s'`).
+
+**Kiến thức cần biết trước:** Khóa chính UUID, khóa ngoại `ON DELETE RESTRICT`, chỉ mục đơn vs chỉ mục tổ hợp (composite index — quy tắc leftmost prefix).
+
+**So sánh cũ vs mới:**
+- **Cách cũ (sau mục 2.1):** Database mới có 3 bảng khung phiên bản/nguồn (`game_versions`, `data_sources`, `sync_runs`), chưa có bảng lưu nhân vật. Nếu gộp thẳng thuộc tính nhân vật (rarity, element, profession...) vào một bảng `operators` duy nhất thì mỗi khi game ra bản cập nhật mới sẽ ghi đè dữ liệu cũ, làm mất lịch sử và dễ làm gãy tham chiếu roster của người chơi.
+- **Cách mới (sau mục 2.2):**
+  1. [backend/app/models/operator.py](../../backend/app/models/operator.py) tách rõ 2 bảng:
+     - `operators`: giữ danh tính ổn định (`id`, `external_id` duy nhất toàn cục, `first_seen_version_id`). Roster ở Phase 3 sẽ trỏ vào `operators.id` nên đổi phiên bản game không làm mất roster người chơi.
+     - `operator_versions`: giữ thuộc tính theo từng phiên bản (`operator_id`, `game_version_id`, `data_source_id`, `rarity`, `element`, `profession`, `weapon_type`, `availability` ∈ `{'active', 'removed'}`), khóa duy nhất theo cặp `(operator_id, game_version_id)`.
+  2. Migration [e165106788b4_add_operators_and_operator_versions.py](../../backend/alembic/versions/e165106788b4_add_operators_and_operator_versions.py) tạo đồng thời 2 bảng, ràng buộc và 3 index; `downgrade` chỉ gỡ phần `2.2`, giữ nguyên 3 bảng của `2.1`.
+  3. [test_operator_models.py](../../backend/tests/integration/test_operator_models.py) kiểm chứng đủ 4 khía cạnh: 1 nhân vật sống qua nhiều phiên bản (`active` → `removed`), UNIQUE toàn cục & tổ hợp, CHECK + `ON DELETE RESTRICT`, và index + `downgrade`.
+
+**Bản chất và nguyên lý hoạt động:**
+- **Quy tắc Leftmost Prefix của Composite Index:** Trong `operator_versions`, ta tạo `UniqueConstraint("operator_id", "game_version_id")` (tự sinh B-tree index bắt đầu bằng `operator_id`) và `Index("ix_operator_versions_version_filters", "game_version_id", "rarity", "element", "profession")`:
+  - Truy vấn theo `operator_id` dùng ngay unique index (vì `operator_id` là cột đầu).
+  - Truy vấn lọc danh sách theo phiên bản (`WHERE game_version_id = ... AND rarity = ... AND element = ...`) dùng `ix_operator_versions_version_filters` — và index này kiêm luôn vai trò FK index cho `game_version_id` nên không cần tạo thêm index trùng thừa chỉ cho `(game_version_id)`!
+  - Riêng `data_source_id` chưa đứng đầu index nào nên cần index riêng `ix_operator_versions_data_source_id`.
+- **Vì sao kiểm tra `availability IN ('active', 'removed')` bằng CHECK nhưng chưa khóa `element`/`profession`?** `active`/`removed` đã được đặc tả v3 mục 4.2 quy định rõ; còn danh mục vai trò/nguyên tố thực tế thuộc quyết định `D2` chưa chốt nên chỉ dùng `Text` + CHECK không rỗng để tránh đoán dữ liệu game.
+- **Regex CHECK `external_id !~ '\s'`:** Toán tử `!~` của PostgreSQL từ chối bất kỳ ký tự khoảng trắng nào ngay ở tầng database, khóa cứng quy ước `external_id` không có dấu cách dù dữ liệu được nhập từ ORM, CLI hay SQL trực tiếp.
+
+**File và đoạn code liên quan:**
+- [backend/app/models/operator.py](../../backend/app/models/operator.py) và [backend/app/models/__init__.py](../../backend/app/models/__init__.py)
+- [backend/alembic/versions/e165106788b4_add_operators_and_operator_versions.py](../../backend/alembic/versions/e165106788b4_add_operators_and_operator_versions.py)
+- [backend/tests/integration/test_operator_models.py](../../backend/tests/integration/test_operator_models.py)
+
+**Lợi ích thực tế và đánh đổi / giới hạn:**
+- **Lợi ích:** Hỗ trợ đồng thời nhiều phiên bản dữ liệu (mẫu và thật), giữ ổn định roster qua các bản cập nhật và sẵn sàng cho lọc đa tiêu chí ở mục `2.15`.
+- **Đánh đổi / giới hạn:** Tên hiển thị đa ngôn ngữ (`operator_localizations`) và chỉ số theo cấp (`operator_stats`) được tách sang mục `2.3` để mỗi migration gọn và dễ kiểm chứng.
+
+**Lỗi thường gặp cần tránh:**
+- Tạo thêm index đơn `(game_version_id)` trùng tiền tố với `(game_version_id, rarity, element, profession)` → tốn dung lượng ghi không cần thiết.
+- Quên ràng buộc `UNIQUE(operator_id, game_version_id)` → một nhân vật có thể bị nhập trùng 2 dòng trong cùng một phiên bản, làm sai điểm và danh sách catalog.
+
+**Tự kiểm tra:**
+1. Giải thích vì sao `operator_versions` không cần tạo thêm index riêng cho `(operator_id)` và `(game_version_id)` mà vẫn đảm bảo đủ FK index cho cả 3 khóa ngoại.
+2. Giải thích vì sao một nhân vật có `availability = 'removed'` ở phiên bản `V2` vẫn giữ được dữ liệu ở phiên bản `V1` mà không bị xóa khỏi bảng `operators`.
+3. Chạy `pytest -v tests/integration/test_operator_models.py` trong `backend/` để xem cả 4 ca ràng buộc đạt trên PostgreSQL thật. Liên hệ [quy_tac.md](../chung/quy_tac.md) — Giai đoạn 5 và Giai đoạn 6.
+
 ## 14. Đọc Alembic head trong E2E sau mục 2.1 (2026-12-21)
 
 Ca 4 trong [phase1-health.spec.ts](../../frontend/e2e/phase1-health.spec.ts) kiểm tra PostgreSQL giữ được revision qua một lần dừng và bật lại. Trước đây, test luôn đòi baseline `3d165599b720`. Sau mục 2.1, DB đã nâng cấp đúng lên `b4eb30e93ab3` nhưng phép so sánh với baseline vẫn thất bại.

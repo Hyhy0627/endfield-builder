@@ -11,13 +11,86 @@ Xem [quy chuẩn ghi nhật ký](../chung/quy_tac.md#phan-2-nhat-ky) và [tiến
 | Kiểm tra cấu trúc B.1 | Đạt (2026-12-21) | Script chạy tay đạt trên repo, 5/5 test thư mục mẫu. Tổng backend sau B.1 đạt 32/32, gồm 27 test Phase 1 bên dưới. |
 | Frontend Next.js | Đã xác minh (2026-12-21) | `npm ci`, `8/8` test Node (`api.test.mjs`), `npm run lint`, `npm run build` và `5/5` Playwright E2E nghiệm thu Phase 1 (Chromium thật trên môi trường cô lập `a9e-e2e`) đều đạt |
 | Backend FastAPI | Đã xác minh (2026-12-21) | 15/15 test API, 6/6 test unit và 6/6 test tích hợp DB đạt (Health 200/503 tự phục hồi trên PostgreSQL thật, hợp đồng lỗi 1.6) |
-| PostgreSQL schema | Đã xác minh Phase 2.1 (2026-12-21) | `alembic upgrade head` đạt revision `b4eb30e93ab3` với 3 bảng `game_versions`, `data_sources`, `sync_runs` (UUID PK, FK `RESTRICT`, index FK & `started_at`, CHECK & UNIQUE); `alembic check` sạch |
-| SQLAlchemy / Alembic | Đã xác minh (2026-12-21) | `test_database.py`, `test_migrations.py` (`b4eb30e93ab3` upgrade/downgrade/upgrade trên schema cô lập) và `test_version_source_models.py` (4/4) đạt |
+| PostgreSQL schema | Đã xác minh Phase 2.2 (2026-12-21) | `alembic upgrade head` đạt revision `e165106788b4` với 5 bảng `game_versions`, `data_sources`, `sync_runs`, `operators`, `operator_versions` (UUID PK, FK `RESTRICT`, index FK & bộ lọc theo phiên bản, CHECK & UNIQUE); `alembic check` sạch |
+| SQLAlchemy / Alembic | Đã xác minh (2026-12-21) | `test_database.py`, `test_migrations.py` (`e165106788b4` upgrade/downgrade/upgrade trên schema cô lập), `test_version_source_models.py` (4/4) và `test_operator_models.py` (4/4) đạt |
 | Team scoring engine | Chưa xác minh | Chưa triển khai (thuộc Phase 4) |
 | AI explanation | Chưa xác minh | Chưa triển khai (thuộc Phase 6) |
 | Official data adapter | Đã chốt D1 (2026-12-21): chưa triển khai có chủ đích | MVP dùng dữ liệu mẫu (`is_sample = true`); nguồn chính thức chỉ đối chiếu, không nhập catalog thật hay đồng bộ tài khoản và không giả định endpoint |
 | Docker | Đã xác minh (2026-12-21) | PostgreSQL 17 `healthy` trên `127.0.0.1:5432`, giữ dữ liệu qua `down`/`up` với volume `pgdata` và xóa sạch bằng `down -v` |
-| Automated tests | Đạt (2026-12-21) | Backend 36/36 (11 unit + 15 API + 10 tích hợp DB), Node 8/8, E2E Chromium 5/5 với head động sau 2.1, cấu trúc B.1 đạt |
+| Automated tests | Đạt (2026-12-21) | Backend 40/40 (11 unit + 15 API + 14 tích hợp DB), Node 8/8, E2E Chromium 5/5 với head động sau 2.2, cấu trúc B.1 đạt |
+
+## [2026-12-21] — Mục 2.2: Bảng nhân vật theo phiên bản (operators, operator_versions)
+
+- **Phiên bản/Commit:** Chưa có tại thời điểm ghi, tra commit chứa mục này.
+- **Trạng thái:** Hoàn thành
+- **Mức độ ảnh hưởng:** MEDIUM
+- **Phạm vi:** Backend / Database / Test / Docs
+- **Loại thay đổi:** ADD / MODIFY
+
+### 1. Mục tiêu
+
+Triển khai mục `2.2` của Phase 2 theo đặc tả v3 (mục 4.1–4.4): tách danh tính nhân vật bất biến (`operators`) khỏi bản ghi thuộc tính gắn với từng phiên bản game (`operator_versions`), kèm migration Alembic có thể `upgrade`/`downgrade` sạch và kiểm thử tích hợp trên PostgreSQL thật.
+
+### 2. Chi tiết thay đổi
+
+| Loại | Thành phần | Trước | Sau |
+|---|---|---|---|
+| ADD | ORM models (`backend/app/models/operator.py`) | Chưa có bảng nhân vật | Thêm `Operator` (`operators`) và `OperatorVersion` (`operator_versions`) với khóa chính UUID, FK `ON DELETE RESTRICT`, ràng buộc UNIQUE, CHECK và index truy vấn |
+| MODIFY | Export model (`backend/app/models/__init__.py`) | Chỉ export 3 model mục 2.1 | Bổ sung export `Operator`, `OperatorVersion` để `Base.metadata` và Alembic tự nhận diện |
+| ADD | Alembic migration `e165106788b4` | Head dừng ở `b4eb30e93ab3` (3 bảng) | Thêm `e165106788b4_add_operators_and_operator_versions.py` tạo 2 bảng mới + 3 index và `downgrade()` xóa theo thứ tự ngược |
+| ADD | Integration tests (`backend/tests/integration/test_operator_models.py`) | Chưa có test cho bảng nhân vật | Thêm 4 bài test kiểm chứng schema/index, thêm nhiều phiên bản + `availability = removed`, từ chối vi phạm UNIQUE/CHECK/FK, và chặn xóa bản ghi cha (`ON DELETE RESTRICT`) |
+| MODIFY | Tài liệu tiến độ & học tập | Mục 2.2 chưa hoàn thành | Cập nhật trạng thái mục `2.2` trong `backlog_chuc_nang.md`, bổ sung mục 14 trong `learn.md` và mục nhật ký này trong `update.md` |
+
+### 3. Tác động kỹ thuật
+
+- **Database (PostgreSQL / Alembic):**
+  - Revision mới: `e165106788b4` (`down_revision = b4eb30e93ab3`), tăng từ 3 bảng lên 5 bảng.
+  - Bảng `operators`:
+    - Cột: `id` (`UUID` PK), `external_id` (`Text`, `NOT NULL`, `UNIQUE` toàn cục), `first_seen_version_id` (`UUID`, `NOT NULL`, FK → `game_versions.id` `ON DELETE RESTRICT`), `created_at` (`TIMESTAMPTZ`, `NOT NULL`, `DEFAULT now()`).
+    - CHECK: `ck_operators_external_id_not_blank`, `ck_operators_external_id_no_whitespace` (`external_id !~ '\s'`).
+    - Index: `ix_operators_first_seen_version_id (first_seen_version_id)`.
+  - Bảng `operator_versions`:
+    - Cột: `id` (`UUID` PK), `operator_id` (`UUID`, `NOT NULL`, FK → `operators.id` `ON DELETE RESTRICT`), `game_version_id` (`UUID`, `NOT NULL`, FK → `game_versions.id` `ON DELETE RESTRICT`), `data_source_id` (`UUID`, `NOT NULL`, FK → `data_sources.id` `ON DELETE RESTRICT`), `rarity` (`SmallInteger`, `NOT NULL`), `element` (`Text`, `NOT NULL`), `profession` (`Text`, `NOT NULL`), `weapon_type` (`Text`, `NOT NULL`), `availability` (`Text`, `NOT NULL`, `DEFAULT 'active'`), `created_at` (`TIMESTAMPTZ`, `NOT NULL`, `DEFAULT now()`).
+    - UNIQUE: `uq_operator_versions_operator_game_version (operator_id, game_version_id)`.
+    - CHECK: `ck_operator_versions_rarity_positive` (`rarity >= 1`), `ck_operator_versions_element_not_blank`, `ck_operator_versions_profession_not_blank`, `ck_operator_versions_weapon_type_not_blank`, `ck_operator_versions_availability_allowed` (`availability IN ('active', 'removed')`). Không khóa cứng danh sách enum hay giới hạn rarity tối đa trước khi chốt quyết định `D2`.
+    - Index: `ix_operator_versions_data_source_id (data_source_id)` và composite `ix_operator_versions_version_filters (game_version_id, rarity, element, profession)`.
+  - Migration `upgrade`/`downgrade` không làm mất dữ liệu bảng cũ; `downgrade` chỉ xóa 2 bảng và 3 index mới tạo trong revision này.
+- **API / Frontend / AI / Thuật toán:** Không thay đổi; giữ nguyên endpoint `/api/v1/health` và giao diện hiện có.
+
+### 4. File bị ảnh hưởng
+
+- `backend/app/models/operator.py` (tạo mới)
+- `backend/app/models/__init__.py` (chỉnh sửa)
+- `backend/alembic/versions/e165106788b4_add_operators_and_operator_versions.py` (tạo mới)
+- `backend/tests/integration/test_operator_models.py` (tạo mới)
+- `docs/tien_do/backlog_chuc_nang.md` (chỉnh sửa)
+- `docs/tien_do/learn.md` (chỉnh sửa)
+- `docs/tien_do/update.md` (chỉnh sửa)
+
+### 5. Kiểm thử và xác minh
+
+- Kiểm tra cấu trúc: `python scripts/check_structure.py` → `Cấu trúc hợp lệ (B.1).`
+- Trên PostgreSQL cô lập `a9e-v22` (cổng `55440`, đã dọn sạch bằng `docker compose -p a9e-v22 down -v`):
+  - `alembic upgrade head` → `e165106788b4 (head)`
+  - `alembic check` → `No new upgrade operations detected.`
+  - `pytest -v tests/integration/test_operator_models.py` → **4 passed in 1.15s**
+  - `pytest -v` (toàn bộ backend, gồm `test_migrations.py` chạy `upgrade` → `downgrade` → `upgrade` qua đủ 3 revision) → **40 passed in 3.31s** (0 failed, 0 skipped)
+- Frontend:
+  - `node --test src/lib/api.test.mjs` → **8 passed** (0 failed, 0 skipped)
+  - `npm run test:e2e` (Chromium trên môi trường cô lập `a9e-e2e`, đã xác minh 0 container/volume tồn dư) → **5 passed (23.2s)** (0 failed, 0 skipped)
+
+### 6. Ghi chú triển khai và vận hành
+
+- Chưa có dữ liệu nhân vật mẫu (thuộc mục `2.6` trở về sau); bảng mới chỉ sẵn sàng cấu trúc và ràng buộc.
+- Chưa tạo bảng đa ngôn ngữ (`operator_localized_texts`, mục `2.3`), kỹ năng/đội hình (`2.4`, `2.5`) hoặc API đọc nhân vật.
+
+### 7. Rủi ro và giới hạn
+
+- Các cột `element`, `profession`, `weapon_type` và giới hạn trên của `rarity` đang giữ dạng mở (`Text` không rỗng, `rarity >= 1`) do chưa chốt từ điển chính thức `D2`; khi chốt `D2` có thể bổ sung bảng tra cứu hoặc ràng buộc chặt hơn ở migration sau.
+
+### 8. Hướng tiếp theo
+
+- Triển khai mục `2.3` (Bảng bản địa hóa văn bản nhân vật) hoặc `2.5` theo thứ tự backlog Phase 2.
 
 ## [2026-12-21] — E2E kiểm tra Alembic head sau mục 2.1
 
