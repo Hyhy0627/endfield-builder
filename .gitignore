@@ -1,0 +1,44 @@
+# Local environment and private keys
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+htmlcov/
+*.egg-info/
+
+# Node.js and Next.js
+node_modules/
+.next/
+frontend/out/
+coverage/
+*.tsbuildinfo
+npm-debug.log*
+
+# Local tools and logs
+.idea/
+.vscode/
+*.log
+.DS_Store
+Thumbs.db
+
+# Raw imports require rights review before publication
+/data/imports/**
+!/data/imports/**/
+!/data/imports/**/*.metadata.json
+!/data/imports/**/README.md
+*.dump
+*.sql.gz
