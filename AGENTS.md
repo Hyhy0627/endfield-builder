@@ -121,9 +121,9 @@ Cách kiểm thử và bài tập / câu hỏi tự kiểm tra:
 ## Nhật ký thay đổi bắt buộc (theo chuẩn [docs/quy_tac.md — Phần II](docs/quy_tac.md#phan-2-nhat-ky), ghi vào [docs/update.md](docs/update.md))
 
 - Mỗi lần thêm, sửa, xóa hoặc thay thế mã nguồn, cấu hình chạy, database, API hoặc test, cập nhật [docs/update.md](docs/update.md) (mới nhất lên trên, theo mẫu chuẩn từ [docs/quy_tac.md](docs/quy_tac.md#p2-3-mau)) trước khi commit và báo cáo. Tính nhật ký vào phạm vi công việc. Không cần ghi nhật ký khi chỉ thay đổi file tài liệu (`.md`), đọc, giải thích hoặc chạy kiểm tra mà không thay đổi code.
-- Giữ nguyên lịch sử cũ trong [docs/update.md](docs/update.md), không xóa lịch sử đã ghi; giữ [docs/quy_tac.md](docs/quy_tac.md) làm tài liệu quy chuẩn và bảng tổng quan trạng thái.
+- Giữ nguyên lịch sử cũ trong [docs/update.md](docs/update.md), không xóa lịch sử đã ghi. **[docs/quy_tac.md](docs/quy_tac.md) là file quy chuẩn chung tĩnh — KHÔNG chỉnh sửa file này khi thực hiện chức năng thông thường.**
 - Khi một mục backlog đạt đủ tiêu chí, cập nhật đúng dòng ở mục 9.4 của [v3](docs/endfield_ai_team_builder_v3.md#backlog), ghi ngày và căn cứ. Bổ sung mã commit khi đã có, không tạo vòng lặp commit chỉ để ghi mã của chính nó.
-- Cập nhật bảng **Tổng quan trạng thái dự án** (mục 10 Phần II của [docs/quy_tac.md](docs/quy_tac.md#p2-10-trang-thai)) khi có thay đổi trạng thái đáng kể; không đánh dấu hoàn thành chỉ vì mới tạo file hoặc viết code.
+- Cập nhật bảng **Tổng quan trạng thái dự án** ngay trong [docs/update.md](docs/update.md) khi có thay đổi trạng thái đáng kể; không đánh dấu hoàn thành chỉ vì mới tạo file hoặc viết code.
 
 ### 10 nguyên tắc ghi nhật ký
 

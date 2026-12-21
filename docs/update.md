@@ -1,6 +1,20 @@
 # Nhật ký thay đổi mã nguồn
 
-Đọc mục mới nhất trước. Quy chuẩn và mẫu ghi nhật ký xem tại [docs/quy_tac.md](quy_tac.md#phan-2-nhat-ky). [Backlog v3](endfield_ai_team_builder_v3.md#backlog) ghi việc cần làm. Chỉ ghi khi có thay đổi code (mã nguồn, cấu hình chạy, database, API, test); không cần ghi cho thay đổi riêng file `.md`.
+Đọc mục mới nhất trước. Quy chuẩn và mẫu ghi nhật ký xem tại [docs/quy_tac.md](quy_tac.md#phan-2-nhat-ky). [Backlog v3](endfield_ai_team_builder_v3.md#backlog) ghi việc cần làm. Chỉ ghi mục nhật ký khi có thay đổi code (mã nguồn, cấu hình chạy, database, API, test); không cần ghi cho thay đổi riêng file `.md`.
+
+## Tổng quan trạng thái dự án
+
+| Hạng mục | Trạng thái | Ghi chú |
+|---|---|---|
+| Frontend Next.js | Đã xác minh (2026-12-21) | `npm ci`, `8/8` test Node (`api.test.mjs`), `npm run lint`, `npm run build` và render sống HTTP 200 trên `127.0.0.1:3000` đều đạt trên thư mục clone sạch |
+| Backend FastAPI | Đã xác minh (2026-12-21) | 15/15 test API, 6/6 test unit và 6/6 test tích hợp DB đạt (Health 200/503 tự phục hồi trên PostgreSQL thật, hợp đồng lỗi 1.6) |
+| PostgreSQL schema | Đã xác minh baseline (2026-12-21) | `alembic upgrade head` đạt revision gốc `3d165599b720`; chưa có bảng nghiệp vụ Phase 2 |
+| SQLAlchemy / Alembic | Đã xác minh (2026-12-21) | `test_database.py` (vòng đời session) và `test_migrations.py` (upgrade/downgrade/upgrade trên schema cô lập) đạt |
+| Team scoring engine | Chưa xác minh | Chưa triển khai (thuộc Phase 4) |
+| AI explanation | Chưa xác minh | Chưa triển khai (thuộc Phase 6) |
+| Official data adapter | Đã chốt D1 (2026-12-21): chưa triển khai có chủ đích | MVP dùng dữ liệu mẫu (`is_sample = true`); nguồn chính thức chỉ đối chiếu, không nhập catalog thật hay đồng bộ tài khoản và không giả định endpoint |
+| Docker | Đã xác minh (2026-12-21) | PostgreSQL 17 `healthy` trên `127.0.0.1:5432`, giữ dữ liệu qua `down`/`up` với volume `pgdata` và xóa sạch bằng `down -v` |
+| Automated tests | Đạt (2026-12-21) | Backend: `27/27` đạt (6 unit + 15 API + 6 tích hợp DB, 0 lỗi, 0 bỏ qua); Frontend Node: `8/8` đạt |
 
 ## [2026-12-21] — Mục 1.10: README chạy môi trường trên thư mục sạch (NFR-08)
 

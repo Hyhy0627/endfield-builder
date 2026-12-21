@@ -7,7 +7,7 @@
 
 | Tài liệu | Đường dẫn | Vai trò |
 |---|---|---|
-| Quy chuẩn học tập & nhật ký (file này) | [docs/quy_tac.md](quy_tac.md) | Lộ trình 10 giai đoạn, quy tắc làm việc với AI, mẫu phân tích thay đổi, quy chuẩn ghi nhật ký và bảng tổng quan trạng thái |
+| Quy chuẩn học tập & nhật ký (file này) | [docs/quy_tac.md](quy_tac.md) | Tài liệu quy chuẩn chung tĩnh: lộ trình 10 giai đoạn, quy tắc làm việc với AI, mẫu phân tích thay đổi và quy chuẩn ghi nhật ký (không cập nhật trạng thái từng lần vào đây) |
 | Ghi chép kiến thức thực tế | [docs/learn.md](learn.md) | Nơi ghi các bài kiến thức thực tế cần nắm phát sinh từ từng chức năng/thay đổi |
 | Nhật ký thay đổi thực tế | [docs/update.md](update.md) | Lịch sử thay đổi kỹ thuật thực tế của dự án (mới nhất lên trên) |
 | Quy tắc làm việc cho AI | [AGENTS.md](../AGENTS.md) | Bản tóm lược bắt buộc áp dụng trong mọi phiên làm việc với AI |
@@ -1116,21 +1116,21 @@ Mỗi mục cập nhật nên có dòng:
 
 <a id="p2-10-trang-thai"></a>
 
-### 10. Tổng quan trạng thái dự án
+### 10. Mẫu bảng tổng quan trạng thái dự án
 
-Cập nhật bảng này khi có thay đổi trạng thái đáng kể. Không đánh dấu hoàn thành chỉ vì đã tạo file hoặc viết code.
+`docs/quy_tac.md` là tài liệu quy chuẩn chung tĩnh — **không** cập nhật trạng thái thực tế của dự án vào file này. Bảng tổng quan trạng thái thực tế được duy trì trực tiếp trong [docs/update.md](update.md) (và tiến độ từng đầu việc tại mục `9.4` của [endfield_ai_team_builder_v3.md](endfield_ai_team_builder_v3.md#backlog)). Không đánh dấu hoàn thành chỉ vì đã tạo file hoặc viết code.
 
-| Hạng mục | Trạng thái | Ghi chú |
+| Hạng mục | Trạng thái (mẫu) | Ghi chú |
 |---|---|---|
-| Frontend Next.js | Đã xác minh (2026-12-21) | `npm ci`, `8/8` test Node (`api.test.mjs`), `npm run lint`, `npm run build` và render sống HTTP 200 trên `127.0.0.1:3000` đều đạt trên thư mục clone sạch |
-| Backend FastAPI | Đã xác minh (2026-12-21) | 15/15 test API, 6/6 test unit và 6/6 test tích hợp DB đạt (Health 200/503 tự phục hồi trên PostgreSQL thật, hợp đồng lỗi 1.6) |
-| PostgreSQL schema | Đã xác minh baseline (2026-12-21) | `alembic upgrade head` đạt revision gốc `3d165599b720`; chưa có bảng nghiệp vụ Phase 2 |
-| SQLAlchemy / Alembic | Đã xác minh (2026-12-21) | `test_database.py` (vòng đời session) và `test_migrations.py` (upgrade/downgrade/upgrade trên schema cô lập) đạt |
-| Team scoring engine | Chưa xác minh | Chưa triển khai (thuộc Phase 4) |
-| AI explanation | Chưa xác minh | Chưa triển khai (thuộc Phase 6) |
-| Official data adapter | Đã chốt D1 (2026-12-21): chưa triển khai có chủ đích | MVP dùng dữ liệu mẫu (`is_sample = true`); nguồn chính thức chỉ đối chiếu, không nhập catalog thật hay đồng bộ tài khoản và không giả định endpoint |
-| Docker | Đã xác minh (2026-12-21) | PostgreSQL 17 `healthy` trên `127.0.0.1:5432`, giữ dữ liệu qua `down`/`up` với volume `pgdata` và xóa sạch bằng `down -v` |
-| Automated tests | Đạt (2026-12-21) | Backend: `27/27` đạt (6 unit + 15 API + 6 tích hợp DB, 0 lỗi, 0 bỏ qua); Frontend Node: `8/8` đạt |
+| Frontend Next.js | Chưa xác minh | Đối chiếu source code thực tế |
+| Backend FastAPI | Chưa xác minh | Đối chiếu source code thực tế |
+| PostgreSQL schema | Chưa xác minh | Kiểm tra migration |
+| SQLAlchemy / Alembic | Chưa xác minh | Kiểm tra model và revision |
+| Team scoring engine | Chưa xác minh | Kiểm tra logic và test |
+| AI explanation | Chưa xác minh | Kiểm tra tích hợp và validation |
+| Official data adapter | Chưa triển khai | Không giả định endpoint chính thức |
+| Docker | Chưa xác minh | Kiểm tra cấu hình và khả năng khởi chạy |
+| Automated tests | Chưa xác minh | Chạy test và ghi kết quả |
 
 ---
 
