@@ -530,7 +530,7 @@ Chỉ triển khai phần phụ thuộc sau khi người phụ trách chốt quy
 
 | Mã | Nội dung cần xác nhận | Công việc phụ thuộc |
 |---|---|---|
-| D1 | Người phụ trách duyệt [nguồn dữ liệu](data-source.md), phạm vi dùng và quyền tái sử dụng. Hướng hiện tại là dùng mẫu và chưa nhập catalog thật. | 2.6, 2.12 và mọi dữ liệu thật |
+| D1 | **Đã chốt (2026-12-21):** Người phụ trách duyệt [nguồn dữ liệu](data-source.md): MVP dùng dữ liệu mẫu (`data/seed/`, `is_sample = true`), nguồn chính thức chỉ để đối chiếu, chưa nhập catalog thật hay đồng bộ tài khoản. | 2.6, 2.12 (đủ điều kiện với dữ liệu mẫu; dữ liệu thật giữ trạng thái chờ quyền) |
 | D2 | Danh mục vai trò và loại hiệu ứng có căn cứ | 2.4, 2.6, 2.12, 4.1 và các mục từ 4.4 liên quan |
 | D3 | Kích thước đội mặc định. Giá trị 4 hiện dùng để thử. | 4.1, 4.12, 4.14 |
 | D4 | Cách xác định hồ sơ hiện hành, ví dụ hồ sơ mặc định hoặc header | Từ 3.1 |
@@ -565,12 +565,12 @@ Chỉ triển khai phần phụ thuộc sau khi người phụ trách chốt quy
 
 #### Phase 1 · Nền tảng
 
-**Đối chiếu ngày 2026-12-21.** Đã có bằng chứng cho 9/10 mục (`1.1`, `1.3`, `1.4`, `1.5`, `1.6`, `1.7`, `1.8`, `1.9`, `1.10`). Chỉ còn duy nhất mục `1.2` chờ người phụ trách duyệt D1 trong `docs/data-source.md`. Mục `1.10` đã bổ sung tuyên bố công cụ không chính thức, quy trình dựng 4 bước gồm cả Frontend Next.js vào `README.md`, đồng bộ `docs/health.md`, thêm `data/imports/README.md` và `scripts/.gitkeep` để clone sạch không thiếu thư mục khung, và chạy thử dựng trọn bộ từ thư mục clone sạch trong `70.3` giây (`1.17` phút < `15` phút) với `27/27` backend + `8/8` Node + `lint`/`build` + HTTP 200 sống trên `:8000` và `:3000`.
+**Đối chiếu ngày 2026-12-21.** Đã hoàn tất đủ **10/10 mục Phase 1** (`1.1`–`1.10`). Mục `1.2` đã được người phụ trách chốt quyết định **D1** (MVP dùng dữ liệu mẫu, nguồn chính thức chỉ để đối chiếu, chưa nhập catalog thật hay đồng bộ tài khoản, ghi nhận tại `docs/data-source.md`). Toàn bộ nền tảng Git sạch (`1.1`), PostgreSQL Docker Compose giữ dữ liệu (`1.3`), FastAPI + Health API + chuẩn lỗi JSON + Alembic (`1.4`–`1.7`), Next.js + trang trạng thái (`1.8`–`1.9`) và README dựng thư mục sạch trong `70.3s` (`1.10`) đều đã có bằng chứng kiểm chứng.
 
 | Trạng thái | Mã | Mức | Công việc và file gợi ý | Phụ thuộc | Tiêu chí hoàn thành |
 |---|---|---|---|---|---|
 | [x] 2026-12-21<br>Git sạch + check-ignore .env + 3/3 test | 1.1 | MVP | **Khởi tạo Git và khung repo**<br>`.gitignore, .env.example, khung thư mục (mục 3.2), AGENTS.md, tests/unit/test_repo_setup.py` | không | Git sạch sau khi hoàn tất, có AGENTS.md ở gốc và `git check-ignore --no-index .env` xác nhận quy tắc bỏ qua mà không tạo file bí mật. |
-| [ ] | 1.2 | MVP | **Bảng xác minh nguồn dữ liệu (người làm, không giao AI điền kết luận)**<br>`docs/data-source.md` | không | Có ít nhất một nguồn được kiểm tra, ghi ngày, trích điều khoản, quyết định dùng/chờ/loại. Chốt D1. |
+| [x] 2026-12-21<br>Đã chốt D1 bởi người phụ trách | 1.2 | MVP | **Bảng xác minh nguồn dữ liệu (người làm, không giao AI điền kết luận)**<br>`docs/data-source.md` | không | Có ít nhất một nguồn được kiểm tra, ghi ngày, trích điều khoản, quyết định dùng/chờ/loại. Chốt D1. |
 | [x] 2026-12-21<br>pgdata giữ dữ liệu + 3 test mới + 3/3 test DB | 1.3 | MVP | **PostgreSQL qua Docker Compose**<br>`docker-compose.yml, .env.example, README.md, tests/integration/test_postgres_compose.py` | 1.1 | `docker compose up -d` chạy, kết nối qua biến môi trường, kiểm chứng dữ liệu được giữ sau khi dừng và chạy lại, có hướng dẫn xóa volume thử nghiệm khi cần. |
 | [x] 2026-12-21<br>665ebb4, a39a1f7 | 1.4 | MVP | **Khung FastAPI và cấu hình**<br>`backend/app/main.py, core/database.py, backend/requirements.txt` | 1.1 | Uvicorn chạy, /docs mở được. Kết nối DB lười (không kết nối khi khởi động), pool_pre_ping bật. Cấu hình đọc từ biến môi trường. |
 | [x] 2026-12-21<br>a39a1f7 | 1.5 | MVP | **Health API (đã chốt phương án 503)**<br>`api/v1/health.py, schemas/health.py, tests/api/test_health.py` | 1.3, 1.4 | GET /api/v1/health trả 200 khi SELECT 1 thành công. 503 kèm trạng thái backend và database khi lỗi. Không có stack trace. Tự hồi phục khi DB bật lại (test bằng giả lập lỗi). |

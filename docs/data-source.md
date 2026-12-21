@@ -1,11 +1,14 @@
 # Nguồn dữ liệu Arknights: Endfield
 
-**Phase 1 · Xác minh nguồn cho FR-08 / US-07 và NFR-07**  
+**Phase 1 · Xác minh nguồn cho FR-08 / US-07 và NFR-07 (Mục 1.2)**
+
 Ngày kiểm tra theo máy dự án **2026-12-21**. Phạm vi gồm bản quốc tế, tài liệu tiếng Anh của Gryphline và SKPORT, theo [đặc tả v3.0, mục 2.1](endfield_ai_team_builder_v3.md#du-lieu).
 
-## 1. Quyết định cho MVP
+**Trạng thái quyết định D1:** **Đã chốt ngày 2026-12-21 bởi người phụ trách.**
 
-**Dùng các trang chính thức để đối chiếu và dẫn nguồn. Chưa nhập catalog thật hoặc đồng bộ tài khoản.** Đã xác minh được giao diện tra cứu nhân vật, WIKI và công cụ xem dữ liệu game. Chưa tìm thấy tài liệu API công khai dành cho bên thứ ba hoặc giấy phép cho phép dự án thu thập và phát hành lại một bộ dữ liệu từ các trang này.
+## 1. Quyết định đã chốt cho MVP (D1)
+
+**Chốt D1 (2026-12-21): MVP dùng dữ liệu mẫu (`data/seed/` với `is_sample = true`); nguồn chính thức chỉ để đối chiếu và dẫn nguồn; chưa nhập catalog thật hay đồng bộ tài khoản.** Đã xác minh được giao diện tra cứu nhân vật, WIKI và công cụ xem dữ liệu game. Chưa tìm thấy tài liệu API công khai dành cho bên thứ ba hoặc giấy phép cho phép dự án thu thập và phát hành lại một bộ dữ liệu từ các trang này. Adapter nguồn chính thức tiếp tục ở trạng thái chưa triển khai có chủ đích.
 
 | Nhóm dữ liệu | Đã xác minh | Còn thiếu và cách xử lý |
 |---|---|---|
