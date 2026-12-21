@@ -7,11 +7,11 @@
 
 | Tài liệu | Đường dẫn | Vai trò |
 |---|---|---|
-| Quy chuẩn học tập & nhật ký (file này) | [docs/quy_tac.md](quy_tac.md) | Tài liệu quy chuẩn chung tĩnh: lộ trình 10 giai đoạn, quy tắc làm việc với AI, mẫu phân tích thay đổi và quy chuẩn ghi nhật ký (không cập nhật trạng thái từng lần vào đây) |
-| Ghi chép kiến thức thực tế | [docs/learn.md](learn.md) | Nơi ghi các bài kiến thức thực tế cần nắm phát sinh từ từng chức năng/thay đổi |
-| Nhật ký thay đổi thực tế | [docs/update.md](update.md) | Lịch sử thay đổi kỹ thuật thực tế của dự án (mới nhất lên trên) |
-| Quy tắc làm việc cho AI | [AGENTS.md](../AGENTS.md) | Bản tóm lược bắt buộc áp dụng trong mọi phiên làm việc với AI |
-| Quy tắc cấu trúc thư mục | [docs/quy_tac_cau_truc_thu_muc.md](quy_tac_cau_truc_thu_muc.md) | Bản đồ thư mục, chiều phụ thuộc, quy trình tạo file và quy tắc mỗi lần một chức năng |
+| Quy chuẩn học tập & nhật ký (file này) | [docs/chung/quy_tac.md](quy_tac.md) | Tài liệu quy chuẩn chung tĩnh: lộ trình 10 giai đoạn, quy tắc làm việc với AI, mẫu phân tích thay đổi và quy chuẩn ghi nhật ký (không cập nhật trạng thái từng lần vào đây) |
+| Ghi chép kiến thức thực tế | [docs/tien_do/learn.md](../tien_do/learn.md) | Nơi ghi các bài kiến thức thực tế cần nắm phát sinh từ từng chức năng/thay đổi |
+| Nhật ký thay đổi thực tế | [docs/tien_do/update.md](../tien_do/update.md) | Lịch sử thay đổi kỹ thuật thực tế của dự án (mới nhất lên trên) |
+| Quy tắc làm việc cho AI | [AGENTS.md](../../AGENTS.md) | Bản tóm lược bắt buộc áp dụng trong mọi phiên làm việc với AI |
+| Quy tắc cấu trúc thư mục | [Bản đồ thư mục](quy_tac_cau_truc_thu_muc.md) | Bản đồ thư mục, chiều phụ thuộc, quy trình tạo file và quy tắc mỗi lần một chức năng |
 
 ### Mục lục nhanh
 
@@ -44,7 +44,7 @@
 
 ## PHẦN I. HỌC TẬP VÀ LÀM CHỦ DỰ ÁN
 
-> **Mục tiêu:** Giúp người phát triển hiểu bản chất kiến thức, công nghệ, kiến trúc và từng thay đổi trong code — không chỉ biết chạy ứng dụng hoặc sao chép code do AI tạo ra. Các bài ghi chép kiến thức thực tế phát sinh qua từng chức năng được lưu tại [docs/learn.md](learn.md).
+> **Mục tiêu:** Giúp người phát triển hiểu bản chất kiến thức, công nghệ, kiến trúc và từng thay đổi trong code — không chỉ biết chạy ứng dụng hoặc sao chép code do AI tạo ra. Các bài ghi chép kiến thức thực tế phát sinh qua từng chức năng được lưu tại [docs/tien_do/learn.md](../tien_do/learn.md).
 
 <a id="p1-1-muc-tieu"></a>
 
@@ -100,7 +100,7 @@ Không chấp nhận lời giải thích kiểu “thêm thư viện để chạ
 
 #### 2.2. Mẫu phân tích một thay đổi
 
-Khi code thay đổi (thêm mới, sửa đổi hoặc thay thế), kiến thức ghi vào [docs/learn.md](learn.md) phải giải thích **chi tiết bản chất kỹ thuật** (không viết sơ sài kiểu tiêu đề/tóm tắt commit) và bắt buộc làm rõ **so sánh giữa cái cũ và cái mới**. Các ý cần bao quát gồm:
+Khi code thay đổi (thêm mới, sửa đổi hoặc thay thế), kiến thức ghi vào [docs/tien_do/learn.md](../tien_do/learn.md) phải giải thích **chi tiết bản chất kỹ thuật** (không viết sơ sài kiểu tiêu đề/tóm tắt commit) và bắt buộc làm rõ **so sánh giữa cái cũ và cái mới**. Các ý cần bao quát gồm:
 
 ```text
 Kiến thức / chủ đề kỹ thuật:
@@ -794,17 +794,17 @@ Phải hiểu:
 
 ### 7. Quy định cập nhật tài liệu học tập
 
-- **[docs/quy_tac.md](quy_tac.md) (Phần I):** Là tài liệu khung kiến thức và lộ trình dài hạn, không phải nhật ký commit. Chỉ cập nhật khi:
+- **[docs/chung/quy_tac.md](quy_tac.md) (Phần I):** Là tài liệu khung kiến thức và lộ trình dài hạn, không phải nhật ký commit. Theo [quyền sửa tài liệu](../../AGENTS.md#tai-lieu), AI chỉ đề xuất người phụ trách xem xét cập nhật trong các trường hợp sau.
   - Xuất hiện kiến thức hoặc công nghệ mới trong dự án.
   - Kiến trúc hoặc nguyên tắc kỹ thuật thay đổi.
   - Một phần kiến thức cần được giải thích lại để chính xác hơn.
   - Có bài học quan trọng từ lỗi hoặc quyết định kỹ thuật.
   - Có nội dung học mới cần bổ sung vào lộ trình.
-- **[docs/learn.md](learn.md):** Là tài liệu kiến thức kỹ thuật chi tiết cần nắm chắc của dự án:
+- **[docs/tien_do/learn.md](../tien_do/learn.md):** Là tài liệu kiến thức kỹ thuật chi tiết cần nắm chắc của dự án:
   - **Bắt buộc cập nhật khi code thay đổi** (thêm mới, sửa đổi, tái cấu trúc hoặc thay thế mã nguồn, cấu hình chạy, database, API, test): bổ sung giải thích chi tiết các kiến thức kỹ thuật mới/liên quan **kèm phần so sánh rõ cái cũ và cái mới** (cơ chế cũ là gì, cơ chế mới là gì, khác nhau ở điểm cốt lõi nào, vì sao đổi, lợi ích và đánh đổi).
   - Viết theo dạng tài liệu học trực tiếp có ví dụ từ code thật và lỗi thường gặp; không viết kiểu tóm tắt commit hay liệt kê tên khái niệm mà thiếu giải thích.
   - Không cần cập nhật khi chỉ chỉnh sửa file tài liệu (`.md`) mà không thay đổi code.
-- Không chép toàn bộ danh sách file thay đổi vào tài liệu học tập. Chi tiết thêm/sửa/xóa/thay thế phải ghi trong [docs/update.md](update.md).
+- Không chép toàn bộ danh sách file thay đổi vào tài liệu học tập. Chi tiết thêm/sửa/xóa/thay thế phải ghi trong [docs/tien_do/update.md](../tien_do/update.md).
 
 ---
 
@@ -833,17 +833,17 @@ Mức nâng cao yêu cầu thêm khả năng tối ưu truy vấn, đánh giá t
 
 ## PHẦN II. QUY CHUẨN NHẬT KÝ THAY ĐỔI MÃ NGUỒN
 
-> **Mục đích:** Quy định cách ghi lại đầy đủ, chính xác và có thể truy vết mọi thay đổi trong source code, cấu hình chạy, database, API và test. Lịch sử cập nhật thực tế được ghi tại [docs/update.md](update.md).
+> **Mục đích:** Quy định cách ghi lại đầy đủ, chính xác và có thể truy vết mọi thay đổi trong source code, cấu hình chạy, database, API và test. Lịch sử cập nhật thực tế được ghi tại [docs/tien_do/update.md](../tien_do/update.md).
 
 <a id="p2-1-quy-dinh"></a>
 
 ### 1. Quy định sử dụng
 
-Nhật ký thay đổi ([docs/update.md](update.md)) là nhật ký thay đổi kỹ thuật, không phải tài liệu dạy kiến thức.
+Nhật ký thay đổi ([docs/tien_do/update.md](../tien_do/update.md)) là nhật ký thay đổi kỹ thuật, không phải tài liệu dạy kiến thức.
 
 Chỉ bắt buộc ghi nhận khi có thay đổi **code** (mã nguồn, cấu hình chạy, database/migration, API, test). Thay đổi riêng trên các file tài liệu (`.md`) không nhất thiết phải ghi nhật ký trừ khi người phụ trách yêu cầu riêng.
 
-Mọi thay đổi code được đưa vào nhánh chính hoặc được xem là một phần của dự án phải được ghi nhận, bao gồm:
+Phân loại thay đổi theo tác động thực tế, có thể kết hợp nhiều nhãn.
 
 - **ADD — Thêm mới:** File, module, function, class, component, endpoint, bảng, trường dữ liệu, dependency hoặc chức năng mới.
 - **MODIFY — Chỉnh sửa:** Thay đổi logic, cấu trúc, giao diện, cấu hình, kiểu dữ liệu hoặc hành vi hiện có.
@@ -879,7 +879,7 @@ Một thay đổi có thể mang nhiều nhãn. Không được dùng từ “c�
 
 ### 3. Mẫu ghi nhận một lần cập nhật
 
-Sao chép mẫu sau cho mỗi lần cập nhật vào [docs/update.md](update.md) (mới nhất lên trên):
+Sao chép mẫu sau cho mỗi lần cập nhật vào [docs/tien_do/update.md](../tien_do/update.md) (mới nhất lên trên):
 
 ```markdown
 ## [YYYY-MM-DD] — Tên ngắn của lần cập nhật
@@ -929,7 +929,7 @@ Ghi `Không ảnh hưởng` nếu đã kiểm tra và xác định không có t�
 Các rủi ro, giới hạn, yêu cầu migration hoặc thao tác cần thiết.
 
 ### 7. Tài liệu học liên quan
-Tham chiếu giai đoạn tương ứng trong `docs/quy_tac.md` (ví dụ: `docs/quy_tac.md — Giai đoạn 4: FastAPI`) và bài kiến thức trong `docs/learn.md` (nếu có).
+Tham chiếu giai đoạn tương ứng trong `docs/chung/quy_tac.md` (ví dụ: `docs/chung/quy_tac.md — Giai đoạn 4: FastAPI`) và bài kiến thức trong `docs/tien_do/learn.md` (nếu có).
 
 ### 8. Việc còn lại
 - [ ] Công việc chưa hoàn thành
@@ -953,7 +953,9 @@ Phải ghi:
 
 Ví dụ mô tả đúng:
 
-> ADD `backend/app/services/team_scoring.py`: tạo service tính điểm đội hình từ dữ liệu đã được xác minh. Service nhận danh sách Operator và các tiêu chí đánh giá, trả về điểm thành phần cùng kết quả xếp hạng.
+> ADD `backend/app/algorithms/team_scoring.py` — Hàm thuần nhận các điểm thành phần và trọng số đã kiểm tra, trả về tổng điểm cùng bảng phân tích cho một đội. Tầng `services/` chuẩn bị dữ liệu và gọi hàm. Hàm không truy vấn DB hoặc đọc file cấu hình.
+
+Đây là ví dụ minh họa cho [mục 4.11](../tien_do/backlog_chuc_nang.md#phase-4), chưa phải bản ghi triển khai.
 
 Không ghi “thêm file tính điểm” vì không cho biết file làm gì.
 
@@ -1118,7 +1120,7 @@ Mỗi mục cập nhật nên có dòng:
 
 ### 10. Mẫu bảng tổng quan trạng thái dự án
 
-`docs/quy_tac.md` là tài liệu quy chuẩn chung tĩnh — **không** cập nhật trạng thái thực tế của dự án vào file này. Bảng tổng quan trạng thái thực tế được duy trì trực tiếp trong [docs/update.md](update.md) (và tiến độ từng đầu việc tại mục `9.4` của [endfield_ai_team_builder_v3.md](endfield_ai_team_builder_v3.md#backlog)). Không đánh dấu hoàn thành chỉ vì đã tạo file hoặc viết code.
+`docs/chung/quy_tac.md` là tài liệu quy chuẩn chung tĩnh — **không** cập nhật trạng thái thực tế của dự án vào file này. Bảng tổng quan trạng thái thực tế được duy trì trực tiếp trong [docs/tien_do/update.md](../tien_do/update.md) (và tiến độ từng đầu việc tại mục `9.4` của [backlog](../tien_do/backlog_chuc_nang.md#cong-viec)). Không đánh dấu hoàn thành chỉ vì đã tạo file hoặc viết code.
 
 | Hạng mục | Trạng thái (mẫu) | Ghi chú |
 |---|---|---|
@@ -1138,16 +1140,9 @@ Mỗi mục cập nhật nên có dòng:
 
 ### 11. Ghi chú về lịch sử cập nhật
 
-> Chỉ ghi các mục đã thực sự xảy ra vào [docs/update.md](update.md). Không tự tạo lịch sử giả định.
+> Chỉ ghi các mục đã thực sự xảy ra vào [docs/tien_do/update.md](../tien_do/update.md). Không tự tạo lịch sử giả định.
 
-#### [Khởi tạo quy chuẩn] — Hợp nhất tài liệu học tập và quy chuẩn theo dõi thay đổi
-
-- **Trạng thái:** Hoàn thành
-- **Loại thay đổi:** ADD / DOCS
-- **Phạm vi:** Tài liệu dự án
-- **File:** `docs/quy_tac.md` (gộp từ `learn.md` và `update.md`)
-- **Nội dung:** Hợp nhất quy chuẩn học tập (lộ trình 10 giai đoạn, quy tắc làm việc với AI, mẫu phân tích thay đổi) và quy chuẩn nhật ký thay đổi mã nguồn thành một tài liệu chuẩn; tách phần ghi chép thực tế sang [docs/learn.md](learn.md) và [docs/update.md](update.md).
-- **Lưu ý:** Việc thiết lập tài liệu quy chuẩn không đồng nghĩa các chức năng frontend, backend, database hoặc AI đã được triển khai.
+Giữ tên file, đường dẫn và kết quả test đúng với thời điểm phát sinh. Khi di chuyển tài liệu, sửa đích liên kết để người đọc mở được file hiện tại. Nếu cần giải thích tên cũ, đặt chú thích ngoài các mục lịch sử. Việc viết quy chuẩn không phải bằng chứng nghiệm thu chức năng.
 
 ---
 
@@ -1164,9 +1159,9 @@ Mỗi mục cập nhật nên có dòng:
 - [ ] Đã kiểm tra migration nếu có thay đổi database.
 - [ ] Đã chạy test liên quan hoặc ghi rõ chưa chạy.
 - [ ] Đã ghi rủi ro và việc còn lại.
-- [ ] Đã tham chiếu kiến thức tương ứng trong `docs/quy_tac.md`; khi có thay đổi code, đã bổ sung kiến thức chi tiết kèm so sánh cái cũ và cái mới vào `docs/learn.md`.
+- [ ] Đã tham chiếu kiến thức tương ứng trong `docs/chung/quy_tac.md`; khi có thay đổi code, đã bổ sung kiến thức chi tiết kèm so sánh cái cũ và cái mới vào `docs/tien_do/learn.md`.
 - [ ] Không ghi secret hoặc thông tin xác thực.
 
 ---
 
-**Nguyên tắc cuối cùng (Phần II):** Nhật ký thay đổi ([docs/update.md](update.md)) phải trả lời được ba câu hỏi: *Đã thay đổi chính xác điều gì? Vì sao thay đổi? Thay đổi đó ảnh hưởng đến những phần nào của hệ thống?*
+**Nguyên tắc cuối cùng (Phần II):** Nhật ký thay đổi ([docs/tien_do/update.md](../tien_do/update.md)) phải trả lời được ba câu hỏi: *Đã thay đổi chính xác điều gì? Vì sao thay đổi? Thay đổi đó ảnh hưởng đến những phần nào của hệ thống?*

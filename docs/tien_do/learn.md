@@ -14,7 +14,7 @@ Tài liệu này đi thẳng vào **kiến thức kỹ thuật chi tiết** đan
   - `docker compose down -v`: xóa cả volume `pgdata` → **mất toàn bộ dữ liệu DB** (chỉ dùng khi muốn dựng DB trống lại từ đầu).
 
 ### 1.2. Port mapping `127.0.0.1:5432:5432` khác gì `5432:5432`?
-Trong [docker-compose.yml](../docker-compose.yml):
+Trong [docker-compose.yml](../../docker-compose.yml):
 ```yaml
 ports:
   - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
@@ -31,7 +31,7 @@ ports:
 Container ở trạng thái `Up` chỉ có nghĩa tiến trình vừa khởi chạy, **không** có nghĩa PostgreSQL đã sẵn sàng nhận truy vấn (lần đầu khởi tạo volume có thể mất vài giây). `pg_isready -h 127.0.0.1 -U ... -d ...` kiểm tra thực tế PostgreSQL đã mở cổng và chấp nhận kết nối chưa, với `interval: 5s`, `timeout: 3s`, `retries: 12`, `start_period: 10s`.
 
 ### 1.5. Tách bí mật bằng `.env`, `.env.example` và `.gitignore`
-- [.env.example](../.env.example) chỉ liệt kê **tên biến và giá trị mẫu không nhạy cảm** (`POSTGRES_PASSWORD=` để trống) để người khác biết cần cấu hình gì.
+- [.env.example](../../.env.example) chỉ liệt kê **tên biến và giá trị mẫu không nhạy cảm** (`POSTGRES_PASSWORD=` để trống) để người khác biết cần cấu hình gì.
 - `.gitignore` chặn `.env` để tránh lộ bí mật lên Git. Luôn có thể kiểm chứng quy tắc bỏ qua mà không cần tạo file thật bằng: `git check-ignore -v --no-index .env`.
 
 ---
@@ -40,7 +40,7 @@ Container ở trạng thái `Up` chỉ có nghĩa tiến trình vừa khởi ch�
 
 ### 2.1. ASGI và `uvicorn`
 - **ASGI (Asynchronous Server Gateway Interface):** Chuẩn giao tiếp giữa web server (`uvicorn`) và ứng dụng Python (`FastAPI`), hỗ trợ xử lý bất đồng bộ nhiều kết nối đồng thời.
-- `uvicorn` nhận kết nối TCP/HTTP, phân tích request rồi chuyển cho đối tượng `app = FastAPI(...)` trong [backend/app/main.py](../backend/app/main.py).
+- `uvicorn` nhận kết nối TCP/HTTP, phân tích request rồi chuyển cho đối tượng `app = FastAPI(...)` trong [backend/app/main.py](../../backend/app/main.py).
 - FastAPI tự đọc type hints + Pydantic schema để sinh tài liệu tương tác tại `/docs` (Swagger UI) và đặc tả JSON tại `/openapi.json`.
 
 ### 2.2. Kiến trúc 4 tầng bắt buộc trong dự án
@@ -48,17 +48,17 @@ Luồng gọi chỉ đi **một chiều**: `api -> services -> repositories -> m
 
 | Tầng | File thật | Trách nhiệm duy nhất | Điều bị cấm |
 |---|---|---|---|
-| **API / Router** | [api/v1/health.py](../backend/app/api/v1/health.py) | Nhận request, lấy `session` qua `Depends`, gọi service, chọn HTTP status (`200`/`503`) và header (`Cache-Control: no-store`) | Không viết SQL, không tính điểm, không chứa logic nghiệp vụ |
-| **Schema** | [schemas/health.py](../backend/app/schemas/health.py) | Khóa cấu trúc JSON đầu vào/đầu ra bằng Pydantic `BaseModel` | Không định nghĩa bảng DB |
-| **Service** | [services/health.py](../backend/app/services/health.py) | Điều phối nghiệp vụ, chuyển lỗi kỹ thuật (`SQLAlchemyError`) thành kết quả nghiệp vụ (`bool`) | Không trả `JSONResponse`, không gắn mã HTTP |
-| **Repository** | [repositories/health.py](../backend/app/repositories/health.py) | Chạy truy vấn SQL (`session.scalar(select(1)) == 1`) | Không chứa logic nghiệp vụ, không gọi HTTP ngoài |
+| **API / Router** | [api/v1/health.py](../../backend/app/api/v1/health.py) | Nhận request, lấy `session` qua `Depends`, gọi service, chọn HTTP status (`200`/`503`) và header (`Cache-Control: no-store`) | Không viết SQL, không tính điểm, không chứa logic nghiệp vụ |
+| **Schema** | [schemas/health.py](../../backend/app/schemas/health.py) | Khóa cấu trúc JSON đầu vào/đầu ra bằng Pydantic `BaseModel` | Không định nghĩa bảng DB |
+| **Service** | [services/health.py](../../backend/app/services/health.py) | Điều phối nghiệp vụ, chuyển lỗi kỹ thuật (`SQLAlchemyError`) thành kết quả nghiệp vụ (`bool`) | Không trả `JSONResponse`, không gắn mã HTTP |
+| **Repository** | [repositories/health.py](../../backend/app/repositories/health.py) | Chạy truy vấn SQL (`session.scalar(select(1)) == 1`) | Không chứa logic nghiệp vụ, không gọi HTTP ngoài |
 
 **Lợi ích cốt lõi:** Khi cần đổi cách kiểm tra DB hoặc thêm logic tính điểm ở Phase 4, bạn chỉ sửa đúng tầng đó mà không phá vỡ hợp đồng HTTP hay làm phình route.
 
 ### 2.3. `def` vs `async def` trong FastAPI (rất hay mắc lỗi)
 - Khi route khai báo `async def`, FastAPI chạy hàm **trực tiếp trên event loop chính**. Nếu bên trong gọi thao tác đồng bộ tốn thời gian (như SQLAlchemy `Session` đồng bộ đang chờ PostgreSQL), **toàn bộ event loop bị treo**, mọi request khác phải đợi.
-- Khi route khai báo `def` thường (như `def health(...)` ở [api/v1/health.py](../backend/app/api/v1/health.py)), FastAPI tự chạy hàm đó trong **threadpool riêng** nên không làm tắc event loop.
-- Ngược lại, trong hàm `async def` bắt buộc (như `database_lifespan`), mọi lời gọi đồng bộ chặn I/O như `engine.dispose()` phải bọc qua `await run_in_threadpool(engine.dispose)` ([database.py](../backend/app/core/database.py)).
+- Khi route khai báo `def` thường (như `def health(...)` ở [api/v1/health.py](../../backend/app/api/v1/health.py)), FastAPI tự chạy hàm đó trong **threadpool riêng** nên không làm tắc event loop.
+- Ngược lại, trong hàm `async def` bắt buộc (như `database_lifespan`), mọi lời gọi đồng bộ chặn I/O như `engine.dispose()` phải bọc qua `await run_in_threadpool(engine.dispose)` ([database.py](../../backend/app/core/database.py)).
 
 ### 2.4. Dependency Injection với `Depends` và `yield`
 ```python
@@ -70,7 +70,7 @@ def get_session(request: Request) -> Iterator[Session]:
 - Sau khi route trả kết quả (hoặc ngay cả khi route ném exception), FastAPI chạy tiếp phần **sau `yield`** → thoát khối `with` → tự động đóng `Session` và trả kết nối về pool, tránh rò rỉ kết nối.
 
 ### 2.5. Hợp đồng HTTP, Pydantic `Literal` và ẩn lỗi nhạy cảm
-- Trong [schemas/health.py](../backend/app/schemas/health.py), `Literal["ok"]`, `Literal["DATABASE_UNAVAILABLE"]` khóa cứng giá trị hợp lệ của JSON cả lúc chạy lẫn trên OpenAPI (`responses={503: {"model": DatabaseUnavailable}}`).
+- Trong [schemas/health.py](../../backend/app/schemas/health.py), `Literal["ok"]`, `Literal["DATABASE_UNAVAILABLE"]` khóa cứng giá trị hợp lệ của JSON cả lúc chạy lẫn trên OpenAPI (`responses={503: {"model": DatabaseUnavailable}}`).
 - **Tại sao trả `503` chứ không trả `500` khi DB chết?** `503 Service Unavailable` mang nghĩa chính xác "dịch vụ phụ thuộc tạm thời không sẵn sàng, có thể thử lại"; còn `500` nghĩa là lỗi code không lường trước bên trong backend.
 - **Header `Cache-Control: no-store`:** Cấm mọi tầng trung gian (proxy, CDN, trình duyệt) lưu đệm kết quả health, vì trạng thái hệ thống phải luôn là thời gian thực.
 - **Không lộ chi tiết nội bộ:** `database_ready()` bắt `SQLAlchemyError` và chỉ trả `False`; thông điệp lỗi gốc của `psycopg` (có thể chứa host, user, chi tiết socket) tuyệt đối không bị đưa ra response JSON.
@@ -87,14 +87,14 @@ def get_session(request: Request) -> Iterator[Session]:
    - Chứa cấu hình driver (`postgresql+psycopg` — tức driver `psycopg` thế hệ 3) và **Connection Pool** (kho giữ sẵn các kết nối TCP tới PostgreSQL để tái sử dụng, tránh tốn thời gian bắt tay TCP + xác thực ở mỗi request).
 2. **`sessionmaker(bind=engine)`:**
    - Nhà máy sinh `Session` gắn với `engine` trên.
-   - Được lưu trong `app.state.session_factory` ở [database.py](../backend/app/core/database.py) thay vì biến toàn cục để mỗi instance `FastAPI` (kể cả trong test) có vòng đời sạch và cô lập.
+   - Được lưu trong `app.state.session_factory` ở [database.py](../../backend/app/core/database.py) thay vì biến toàn cục để mỗi instance `FastAPI` (kể cả trong test) có vòng đời sạch và cô lập.
 3. **`Session`:**
    - Tạo **1 cái riêng cho mỗi HTTP request** (không bao giờ chia sẻ một `Session` giữa nhiều request cùng lúc).
    - Quản lý Identity Map và ranh giới **transaction** (`commit`, `rollback`).
    - Trong dự án này, `get_session` **không tự `commit()`** — caller (service/repository) quyết định khi nào `commit` để kiểm soát chính xác một nghiệp vụ nhiều bước thành công cùng nhau hoặc rollback cùng nhau.
 
 ### 3.2. Dựng chuỗi kết nối an toàn bằng `URL.create(...)`
-Trong [database.py](../backend/app/core/database.py):
+Trong [database.py](../../backend/app/core/database.py):
 ```python
 URL.create(
     "postgresql+psycopg",
@@ -145,8 +145,8 @@ Migration giống như **Git cho cấu trúc database**: mỗi thay đổi bản
 - Alembic lưu mã revision hiện đang áp dụng vào bảng `alembic_version` trong PostgreSQL.
 
 ### 4.2. Cách `alembic.ini` và `alembic/env.py` kết nối với ứng dụng
-- Trong [backend/alembic.ini](../backend/alembic.ini): **không ghi `sqlalchemy.url`**, chỉ khai báo `script_location = %(here)s/alembic` và `prepend_sys_path = %(here)s` để Python tìm thấy gói `app/`.
-- Trong [backend/alembic/env.py](../backend/alembic/env.py):
+- Trong [backend/alembic.ini](../../backend/alembic.ini): **không ghi `sqlalchemy.url`**, chỉ khai báo `script_location = %(here)s/alembic` và `prepend_sys_path = %(here)s` để Python tìm thấy gói `app/`.
+- Trong [backend/alembic/env.py](../../backend/alembic/env.py):
   - Import trực tiếp `Base, database_url` từ `app.core.database` → dùng chung một nguồn biến môi trường duy nhất với FastAPI.
   - `target_metadata = Base.metadata`: khi chạy `alembic revision --autogenerate`, Alembic so sánh `Base.metadata` (code Python) với schema thật (PostgreSQL) để sinh lệnh khác biệt.
   - **Lỗi hay gặp nhất khi sang Phase 2:** Tạo file model mới trong `backend/app/models/` nhưng **quên import module đó vào `alembic/env.py`** → Python chưa nạp class model → `Base.metadata` không biết bảng đó tồn tại → autogenerate sinh file rỗng!
@@ -155,7 +155,7 @@ Migration giống như **Git cho cấu trúc database**: mỗi thay đổi bản
   - **`context.config.attributes.get("connection")`:** Cửa mở cho phép code test truyền sẵn một `connection` đang nằm trong transaction vào Alembic thay vì để Alembic tự mở kết nối mới.
 
 ### 4.3. Kỹ thuật kiểm thử migration cô lập trên PostgreSQL
-Trong [backend/tests/integration/test_migrations.py](../backend/tests/integration/test_migrations.py):
+Trong [backend/tests/integration/test_migrations.py](../../backend/tests/integration/test_migrations.py):
 ```python
 with engine.connect() as connection:
     schema = f"test_migration_{uuid4().hex}"
@@ -179,12 +179,12 @@ Hiểu 3 điểm mấu chốt của đoạn code này:
 ### 5.1. Server Component vs Client Component (`"use client"`)
 Trong Next.js App Router (`frontend/src/app/`):
 - **Server Component (mặc định, không cần directive):**
-  - Chạy **chỉ trên server Node.js** (như [page.tsx](../frontend/src/app/page.tsx) và [layout.tsx](../frontend/src/app/layout.tsx)).
+  - Chạy **chỉ trên server Node.js** (như [page.tsx](../../frontend/src/app/page.tsx) và [layout.tsx](../../frontend/src/app/layout.tsx)).
   - Được viết `async function Status()`, gọi `fetch` trực tiếp sang backend, đọc biến môi trường server `process.env.BACKEND_URL` mà **không lộ ra trình duyệt** và **không cần cấu hình CORS** cho trang này.
   - Không gửi code JS của component xuống trình duyệt → tải trang nhẹ hơn.
   - **Không được** dùng `useState`, `useEffect`, `onClick`, `window`.
 - **Client Component (dòng đầu có `"use client";`):**
-  - Chỉ tách cho những phần nhỏ cần tương tác trình duyệt — như [RefreshButton.tsx](../frontend/src/components/ui/RefreshButton.tsx).
+  - Chỉ tách cho những phần nhỏ cần tương tác trình duyệt — như [RefreshButton.tsx](../../frontend/src/components/ui/RefreshButton.tsx).
   - Được dùng event handler (`onClick`) và React/Next hooks (`useRouter`, `useTransition`).
 
 ### 5.2. Dynamic Rendering (`await connection()`) và `<Suspense>`
@@ -193,7 +193,7 @@ Trong Next.js App Router (`frontend/src/app/`):
 - Bọc `<Status />` trong `<Suspense fallback={<p>Đang kiểm tra kết nối…</p>}>` giúp Next.js gửi khung trang (`header`, tiêu đề, nút bấm) về trình duyệt ngay lập tức, sau đó mới điền phần kết quả trạng thái khi `getHealth()` hoàn tất (streaming SSR).
 
 ### 5.3. Cơ chế nút "Kiểm tra lại": `useRouter().refresh()` + `useTransition()`
-Trong [RefreshButton.tsx](../frontend/src/components/ui/RefreshButton.tsx):
+Trong [RefreshButton.tsx](../../frontend/src/components/ui/RefreshButton.tsx):
 ```tsx
 const router = useRouter();
 const [pending, startTransition] = useTransition();
@@ -204,7 +204,7 @@ const [pending, startTransition] = useTransition();
   - Khi `pending === true`: khóa nút (`disabled={pending}`), gắn `aria-busy={pending}`, đổi chữ sang *"Đang kiểm tra…"*, xoay icon (`motion-safe:animate-spin` — tôn trọng thiết lập giảm chuyển động của hệ điều hành).
   - Ngăn người dùng bấm liên tục tạo nhiều request chồng chéo.
 
-### 5.4. Gọi API an toàn & phòng thủ bằng TypeScript ([api.ts](../frontend/src/lib/api.ts))
+### 5.4. Gọi API an toàn & phòng thủ bằng TypeScript ([api.ts](../../frontend/src/lib/api.ts))
 1. **Union type hẹp + `Record<Health, string>`:**
    ```ts
    export type Health = "healthy" | "database-down" | "offline" | "timeout" | "invalid";
@@ -235,8 +235,8 @@ const [pending, startTransition] = useTransition();
 ### 6.1. Tách rõ 2 loại test để chạy nhanh và biết lỗi ở tầng nào
 | Loại test | Thư mục / File | Cần PostgreSQL thật? | Mục đích |
 |---|---|---|---|
-| **API / Unit test** | [test_main.py](../backend/tests/api/test_main.py), [test_health.py](../backend/tests/api/test_health.py), [api.test.mjs](../frontend/src/lib/api.test.mjs) | Không | Kiểm tra hợp đồng OpenAPI, cấu trúc JSON, xử lý lỗi bằng mock — chạy cực nhanh ở mọi môi trường |
-| **Integration test** | [test_database.py](../backend/tests/integration/test_database.py), [test_migrations.py](../backend/tests/integration/test_migrations.py), [test_health_recovery.py](../backend/tests/integration/test_health_recovery.py) | Có | Kiểm tra kết nối thật với PostgreSQL, vòng đời session, migration 2 chiều và phục hồi kết nối thật |
+| **API / Unit test** | [test_main.py](../../backend/tests/api/test_main.py), [test_health.py](../../backend/tests/api/test_health.py), [api.test.mjs](../../frontend/src/lib/api.test.mjs) | Không | Kiểm tra hợp đồng OpenAPI, cấu trúc JSON, xử lý lỗi bằng mock — chạy cực nhanh ở mọi môi trường |
+| **Integration test** | [test_database.py](../../backend/tests/integration/test_database.py), [test_migrations.py](../../backend/tests/integration/test_migrations.py), [test_health_recovery.py](../../backend/tests/integration/test_health_recovery.py) | Có | Kiểm tra kết nối thật với PostgreSQL, vòng đời session, migration 2 chiều và phục hồi kết nối thật |
 
 ### 6.2. Test FastAPI trong bộ nhớ với `httpx.ASGITransport`
 ```python
@@ -246,14 +246,14 @@ async with app.router.lifespan_context(app):
         response = await client.get("/api/v1/health")
 ```
 - **Điểm cực kỳ quan trọng cần nhớ:** `httpx.ASGITransport` gọi thẳng vào app ASGI trong RAM (không cần bật `uvicorn`), nhưng **KHÔNG tự chạy `lifespan`**. Nếu quên bọc `async with app.router.lifespan_context(app):`, `app.state.session_factory` sẽ không tồn tại và test sẽ lỗi `AttributeError`.
-- Trong [backend/pytest.ini](../backend/pytest.ini): `pythonpath = .` và `testpaths = tests` giúp chạy `pytest` từ `backend/` nhận ngay `from app.main import app` mà không phải cài gói hay chỉnh `PYTHONPATH`.
+- Trong [backend/pytest.ini](../../backend/pytest.ini): `pythonpath = .` và `testpaths = tests` giúp chạy `pytest` từ `backend/` nhận ngay `from app.main import app` mà không phải cài gói hay chỉnh `PYTHONPATH`.
 
 ### 6.3. Mocking có kiểm soát (Python & Node.js)
 - **Python (`unittest.mock.patch`):**
   - `with patch("psycopg.connect", side_effect=psycopg.OperationalError("private connection details")) as connect:` thay thế tạm hàm mở kết nối của driver PostgreSQL bằng lỗi giả lập.
   - `connect.assert_not_called()` chứng minh bằng chứng cứng: lúc FastAPI khởi động (vào `lifespan`), không có cuộc gọi kết nối DB nào xảy ra.
-  - Khi thoát khối `with patch(...)`, hàm `psycopg.connect` thật tự động được khôi phục → dùng ngay để kiểm chứng phục hồi từ `503` sang `200` trên cùng một app ([test_health_recovery.py](../backend/tests/integration/test_health_recovery.py)).
-- **Node.js tích hợp sẵn (`node:test` trong [api.test.mjs](../frontend/src/lib/api.test.mjs)):**
+  - Khi thoát khối `with patch(...)`, hàm `psycopg.connect` thật tự động được khôi phục → dùng ngay để kiểm chứng phục hồi từ `503` sang `200` trên cùng một app ([test_health_recovery.py](../../backend/tests/integration/test_health_recovery.py)).
+- **Node.js tích hợp sẵn (`node:test` trong [api.test.mjs](../../frontend/src/lib/api.test.mjs)):**
   - `t.mock.method(globalThis, "fetch", async () => ...)`: thay tạm `fetch` chỉ trong phạm vi 1 test và tự khôi phục khi test kết thúc.
   - `t.after(...)`: đăng ký hàm dọn dẹp (khôi phục `process.env.BACKEND_URL` về giá trị cũ) đảm bảo chạy ngay cả khi assertion bên trong test thất bại, tránh test trước làm hỏng test sau.
   - `assert.equal` / `assert.ok` từ `node:assert/strict` so sánh chặt (`===`).
@@ -279,9 +279,9 @@ Tự trả lời thành lời (không nhìn code); câu nào ngập ngừng thì
 
 **Vấn đề và kiến thức cần biết trước.** Cần hiểu HTTP status, exception Python, Pydantic và dependency `Depends`. Trước thay đổi, Health 503 đã có `{code, message, details}`, nhưng 404/422 dùng định dạng `detail` mặc định của framework và exception chưa xử lý có thể trả plain text 500. Client phải hiểu nhiều định dạng cho cùng một khái niệm lỗi.
 
-**So sánh cũ vs mới.** Nay [ErrorResponse](../backend/app/schemas/error.py) định nghĩa ba trường chung: `code` để chương trình phân loại, `message` để hiển thị, `details` để cung cấp dữ kiện có cấu trúc hoặc `null`. [main.py](../backend/app/main.py) đăng ký handler và khai báo schema OpenAPI cho 404/422/500. Health 200/503 vẫn giữ nguyên response và schema riêng, nên frontend cũ tiếp tục đọc được trạng thái DB. Thay đổi tương thích với client Health, nhưng client nào đọc `detail` mặc định cần chuyển sang ba trường mới.
+**So sánh cũ vs mới.** Nay [ErrorResponse](../../backend/app/schemas/error.py) định nghĩa ba trường chung: `code` để chương trình phân loại, `message` để hiển thị, `details` để cung cấp dữ kiện có cấu trúc hoặc `null`. [main.py](../../backend/app/main.py) đăng ký handler và khai báo schema OpenAPI cho 404/422/500. Health 200/503 vẫn giữ nguyên response và schema riêng, nên frontend cũ tiếp tục đọc được trạng thái DB. Thay đổi tương thích với client Health, nhưng client nào đọc `detail` mặc định cần chuyển sang ba trường mới.
 
-**Bản chất và nguyên lý.** Exception handler là hàm được framework gọi khi một loại exception thoát khỏi route hoặc dependency. Trong [core/errors.py](../backend/app/core/errors.py), `register_error_handlers()` đăng ký các loại `HTTPException`, `RequestValidationError`, `SQLAlchemyError` và `Exception`. Framework chọn handler theo loại exception; handler cụ thể cho SQLAlchemy có ưu tiên trước xử lý lỗi chung. Handler trả `JSONResponse` với HTTP status riêng, không biến mọi lỗi thành HTTP 200.
+**Bản chất và nguyên lý.** Exception handler là hàm được framework gọi khi một loại exception thoát khỏi route hoặc dependency. Trong [core/errors.py](../../backend/app/core/errors.py), `register_error_handlers()` đăng ký các loại `HTTPException`, `RequestValidationError`, `SQLAlchemyError` và `Exception`. Framework chọn handler theo loại exception; handler cụ thể cho SQLAlchemy có ưu tiên trước xử lý lỗi chung. Handler trả `JSONResponse` với HTTP status riêng, không biến mọi lỗi thành HTTP 200.
 
 **Luồng hoạt động và khái niệm mới.** Không tìm thấy route sẽ gây `starlette.exceptions.HTTPException`; đăng ký lớp này bao phủ cả lỗi router lẫn `fastapi.HTTPException` kế thừa nó. Dữ liệu đầu vào không hợp lệ gây `RequestValidationError` trước khi route thực hiện nghiệp vụ. Handler chỉ giữ `loc` (vị trí như `["body", "count"]`) và `type` (loại như `int_parsing`), bỏ `input`, `ctx` và message tùy chỉnh để không phản chiếu giá trị người dùng hay nội dung exception. Các lỗi nội bộ/DB trả thông báo cố định, không dùng `str(exc)`.
 
@@ -291,9 +291,9 @@ Tự trả lời thành lời (không nhìn code); câu nào ngập ngừng thì
 
 **Giới hạn và lỗi thường gặp.** Cần giữ debug tắt: middleware debug có thể trả traceback thay handler 500. Handler không thay được response đã gửi, cũng không xử lý sự cố khởi động hay lỗi proxy. Không trả nguyên `exc.errors()` vì có thể chứa dữ liệu đầu vào hoặc đối tượng không mã hóa được. Không chỉ kiểm tra status mà bỏ qua body và header. Không suy ra DB hoạt động từ việc test giả lập đạt.
 
-**Kiểm thử và tự thực hiện.** [test_errors.py](../backend/tests/api/test_errors.py) dùng `httpx.ASGITransport(..., raise_app_exceptions=False)` để quan sát response 500 thay vì ném lại exception vào test. Dependency override gây lỗi có kiểm soát và được khôi phục trong `finally`, tránh ảnh hưởng test sau. Route validation thử nghiệm nằm trong app riêng của test, không thêm endpoint sản phẩm. 12 ca mới và 3 test API cũ đạt; 8 test Node đạt. Toàn bộ backend có 3 test DB thất bại do môi trường, không bị xóa, sửa hay đánh dấu skip.
+**Kiểm thử và tự thực hiện.** [test_errors.py](../../backend/tests/api/test_errors.py) dùng `httpx.ASGITransport(..., raise_app_exceptions=False)` để quan sát response 500 thay vì ném lại exception vào test. Dependency override gây lỗi có kiểm soát và được khôi phục trong `finally`, tránh ảnh hưởng test sau. Route validation thử nghiệm nằm trong app riêng của test, không thêm endpoint sản phẩm. 12 ca mới và 3 test API cũ đạt; 8 test Node đạt. Toàn bộ backend có 3 test DB thất bại do môi trường, không bị xóa, sửa hay đánh dấu skip.
 
-Bài tập: tự viết lại handler 404 và test so sánh đúng ba khóa JSON; giải thích vì sao chỉ thêm `responses` không thay đổi runtime; dự đoán HTTP 500 khi `get_session` ném `RuntimeError` khác lỗi `SQLAlchemyError` ở `code` nào; giải thích vì sao phải giữ `Allow` khi đổi body 405. Chạy `pytest tests/api -q` trong backend để tự kiểm chứng. Liên hệ `docs/quy_tac.md` — Giai đoạn 4: FastAPI và Giai đoạn 10: Docker, kiểm thử và triển khai.
+Bài tập: tự viết lại handler 404 và test so sánh đúng ba khóa JSON; giải thích vì sao chỉ thêm `responses` không thay đổi runtime; dự đoán HTTP 500 khi `get_session` ném `RuntimeError` khác lỗi `SQLAlchemyError` ở `code` nào; giải thích vì sao phải giữ `Allow` khi đổi body 405. Chạy `pytest tests/api -q` trong backend để tự kiểm chứng. Liên hệ [quy chuẩn học tập](../chung/quy_tac.md#p1-3-lo-trinh) — Giai đoạn 4: FastAPI và Giai đoạn 10: Docker, kiểm thử và triển khai.
 
 ## 9. Kiểm chứng độ bền volume PostgreSQL và kết nối qua Docker Compose — mục 1.3 (2026-12-21)
 
@@ -304,8 +304,8 @@ Bài tập: tự viết lại handler 404 và test so sánh đúng ba khóa JSON
 **So sánh cũ vs mới:**
 - **Cách cũ (trước mục 1.3):** Dự án đã có `docker-compose.yml` và `.env.example`, nhưng chưa chạy kiểm chứng thực tế trên Docker engine, chưa chứng minh dữ liệu sống sót qua chu kỳ `down` → `up`, chưa có file test riêng khóa hợp đồng Compose/env và `README.md` chỉ nhắc tránh `down -v` chứ chưa có khối lệnh rõ cách xóa volume thử nghiệm. Kết quả là 3 test tích hợp DB (`test_database.py`, `test_migrations.py`, `test_health_recovery.py`) trước đó bị fail khi Docker chưa chạy.
 - **Cách mới (sau mục 1.3):**
-  1. [README.md](../README.md) bổ sung mục lệnh rõ ràng để xóa volume thử nghiệm (`docker compose down -v` + `docker volume ls --filter name=a9e`).
-  2. [test_postgres_compose.py](../backend/tests/integration/test_postgres_compose.py) khóa tự động 3 khía cạnh: hợp đồng `docker-compose.yml` & `.env.example`, kết nối PostgreSQL >= 17 qua biến môi trường, và xác nhận dữ liệu `COMMIT` trong transaction đọc lại được từ kết nối hoàn toàn mới trên schema riêng tự dọn sạch.
+  1. [README.md](../../README.md) bổ sung mục lệnh rõ ràng để xóa volume thử nghiệm (`docker compose down -v` + `docker volume ls --filter name=a9e`).
+  2. [test_postgres_compose.py](../../backend/tests/integration/test_postgres_compose.py) khóa tự động 3 khía cạnh: hợp đồng `docker-compose.yml` & `.env.example`, kết nối PostgreSQL >= 17 qua biến môi trường, và xác nhận dữ liệu `COMMIT` trong transaction đọc lại được từ kết nối hoàn toàn mới trên schema riêng tự dọn sạch.
   3. Kiểm chứng trực tiếp với Docker Desktop thật: ghi dòng đánh dấu vào `pgdata` → `docker compose down` (container mất, volume `a9e_pgdata` còn) → `docker compose up -d --wait` (đọc lại đúng dòng đánh dấu) → chạy đạt toàn bộ `21/21` test backend (gồm cả 3 test DB cũ + 3 test mới) → dọn sạch volume tạm bằng `docker compose down -v`.
 
 **Bản chất và nguyên lý hoạt động:**
@@ -313,9 +313,9 @@ Bài tập: tự viết lại handler 404 và test so sánh đúng ba khóa JSON
 - **Vì sao sau khi chạy kiểm chứng tự động nên dọn bằng `docker compose down -v`?** Image `postgres:17-alpine` chỉ áp dụng `POSTGRES_PASSWORD` ở **lần khởi tạo volume đầu tiên** (khi thư mục `/var/lib/postgresql/data` trống). Nếu để lại volume `a9e_pgdata` tạo bằng mật khẩu tạm, lần sau người dùng bật Docker với mật khẩu riêng sẽ bị PostgreSQL từ chối xác thực.
 
 **File và đoạn code liên quan:**
-- [docker-compose.yml](../docker-compose.yml) và [.env.example](../.env.example)
-- [README.md](../README.md) — mục `Dừng và chạy lại` và `Xóa volume thử nghiệm khi cần dựng lại DB trống`
-- [backend/tests/integration/test_postgres_compose.py](../backend/tests/integration/test_postgres_compose.py) — 3 ca test hợp đồng Compose, kết nối env và độ bền dữ liệu giữa các kết nối
+- [docker-compose.yml](../../docker-compose.yml) và [.env.example](../../.env.example)
+- [README.md](../../README.md) — mục `Dừng và chạy lại` và `Xóa volume thử nghiệm khi cần dựng lại DB trống`
+- [backend/tests/integration/test_postgres_compose.py](../../backend/tests/integration/test_postgres_compose.py) — 3 ca test hợp đồng Compose, kết nối env và độ bền dữ liệu giữa các kết nối
 
 **Lợi ích thực tế và đánh đổi / giới hạn:**
 - **Lợi ích:** Toàn bộ lưới an toàn backend (`21/21` test) đã xanh thật trên PostgreSQL 17; bảo vệ chống vô tình sửa hỏng cấu hình bảo mật (lộ cổng `0.0.0.0` hoặc hardcode `POSTGRES_PASSWORD`).
@@ -329,7 +329,7 @@ Bài tập: tự viết lại handler 404 và test so sánh đúng ba khóa JSON
 **Tự kiểm tra:**
 1. Phân biệt `with engine.connect() as conn:` với `with engine.begin() as conn:` trong SQLAlchemy 2.0.
 2. Giải thích vì sao `test_compose_and_env_example_contract` phải kiểm tra cả `POSTGRES_PASSWORD=` không xuất hiện trong `docker-compose.yml` lẫn `POSTGRES_PASSWORD` rỗng trong `.env.example`.
-3. Tự chạy vòng `docker compose up -d --wait` → tạo 1 bảng tạm → `docker compose down` → `docker compose up -d --wait` → `SELECT` lại → `pytest -v tests/integration/test_postgres_compose.py` để xác nhận trực tiếp. Liên hệ `docs/quy_tac.md` — Giai đoạn 5, Giai đoạn 6 và Giai đoạn 10.
+3. Tự chạy vòng `docker compose up -d --wait` → tạo 1 bảng tạm → `docker compose down` → `docker compose up -d --wait` → `SELECT` lại → `pytest -v tests/integration/test_postgres_compose.py` để xác nhận trực tiếp. Liên hệ [quy chuẩn học tập](../chung/quy_tac.md#p1-3-lo-trinh) — Giai đoạn 5, Giai đoạn 6 và Giai đoạn 10.
 
 ## 10. Quản lý `.gitignore`, trạng thái `tracked` vs `untracked` và kiểm thử khung repo — mục 1.1 (2026-12-21)
 
@@ -340,19 +340,20 @@ Bài tập: tự viết lại handler 404 và test so sánh đúng ba khóa JSON
 **So sánh cũ vs mới:**
 - **Cách cũ (trước mục 1.1 hoàn tất):** Khung thư mục và `.gitignore` đã có từ commit đầu, nhưng cây làm việc còn nhiều thay đổi dở dang (`.gitignore`, `AGENTS.md`, `.agents/` untracked, xóa 2 file ở gốc) nên `git status` không sạch và chưa có unit test tự động xác nhận `.env` luôn bị bỏ qua cũng như không có file khóa bí mật nào lọt vào Git.
 - **Cách mới (sau mục 1.1):**
-  1. [.gitignore](../.gitignore) bổ sung quy tắc bỏ qua `.agents/` (8 skill FE dùng cục bộ) cùng `docs/` (file tài liệu mới cục bộ), giữ nguyên quy tắc chặn `.env`, `.env.*` (ngoại trừ `!.env.example`) và file khóa `*.pem`, `*.key`, `*.p12`, `*.pfx`.
-  2. [backend/tests/unit/test_repo_setup.py](../backend/tests/unit/test_repo_setup.py) kiểm chứng tự động 3 việc: tồn tại đủ file/thư mục khung ở gốc, `git check-ignore --no-index .env` khớp quy tắc mà không tạo `.env`, và `git ls-files` không chứa bất kỳ file bí mật cấm nào.
+  1. [.gitignore](../../.gitignore) bổ sung quy tắc bỏ qua `.agents/` (8 skill FE dùng cục bộ) cùng `docs/` (mặc định bỏ qua file mới chưa theo dõi), giữ nguyên quy tắc chặn `.env`, `.env.*` (ngoại trừ `!.env.example`) và file khóa `*.pem`, `*.key`, `*.p12`, `*.pfx`.
+  2. [backend/tests/unit/test_repo_setup.py](../../backend/tests/unit/test_repo_setup.py) kiểm chứng tự động 3 việc: tồn tại đủ file/thư mục khung ở gốc, `git check-ignore --no-index .env` khớp quy tắc mà không tạo `.env`, và `git ls-files` không chứa bất kỳ file bí mật cấm nào.
   3. Toàn bộ thay đổi được commit gọn lên `develop` giúp `git status --short` trống hoàn toàn.
 
 **Bản chất và nguyên lý hoạt động:**
-- **Tại sao thêm `docs/` vào `.gitignore` mà 6 file trong `docs/` vẫn tiếp tục được Git theo dõi?** `.gitignore` **chỉ áp dụng cho file chưa được theo dõi (`untracked`)**. Bất kỳ file nào đã nằm trong Git index trước đó (`docs/update.md`, `docs/learn.md`, `docs/quy_tac.md`, `docs/endfield_ai_team_builder_v3.md`, `docs/data-source.md`, `docs/health.md`) vẫn tiếp tục được theo dõi khi sửa đổi. Nếu sau này cần thêm một file **mới** nằm trong thư mục bị ignore vào Git, phải chạy `git add -f <đường-dẫn>` (hoặc thêm quy tắc ngoại lệ `!docs/ten-file.md` trong `.gitignore`).
-- **Cờ `--no-index` trong `git check-ignore -v --no-index .env`:** Cho phép kiểm tra xem đường dẫn `.env` có khớp luật `.gitignore` nào hay không **ngay cả khi file `.env` không hề tồn tại trên ổ đĩa** và bất kể trạng thái index — vừa an toàn (không cần tạo file bí mật giả để thử), vừa chỉ rõ số dòng luật khớp (`.gitignore:2:.env`).
+- **Vì sao Git vẫn thấy thay đổi trong `docs/`?** Quy tắc bỏ qua chỉ tác động đến file chưa được theo dõi. Dùng `git ls-files -- docs/` để xem danh sách trong index. Ví dụ, thay đổi ở `docs/tien_do/update.md` vẫn xuất hiện trong diff. File mới nằm trong thư mục bị bỏ qua cần được chọn riêng bằng `git add -f -- <đường-dẫn>` sau khi rà soát nội dung.
+- **Vì sao liên kết đúng trên máy vẫn có thể gãy khi commit?** Git lấy nội dung từ index. Sau `git mv`, file đích đã được đưa vào index nhưng tài liệu trỏ đến nó có thể vẫn dùng đường dẫn cũ trong index. So sánh `git diff` với `git diff --cached` và kiểm tra cả đích liên kết lẫn file chứa liên kết.
+
 - **Tại sao tách `test_repo_setup.py` vào `backend/tests/unit/`?** Test này chỉ đọc cấu trúc thư mục và gọi lệnh `git` chỉ đọc, chạy hết trong ~0.18 giây mà không cần PostgreSQL hay mạng — hoàn toàn khớp định nghĩa `tests/unit/`.
 
 **File và đoạn code liên quan:**
-- [.gitignore](../.gitignore) — quy tắc bỏ qua bí mật, môi trường và thư mục cục bộ (`docs/`, `.agents/`)
-- [AGENTS.md](../AGENTS.md) — quy tắc làm việc ở thư mục gốc
-- [backend/tests/unit/test_repo_setup.py](../backend/tests/unit/test_repo_setup.py) — 3 unit test khóa khung repo và quy tắc chống lộ bí mật
+- [.gitignore](../../.gitignore) — quy tắc bỏ qua bí mật, môi trường và thư mục cục bộ (`docs/`, `.agents/`)
+- [AGENTS.md](../../AGENTS.md) — quy tắc làm việc ở thư mục gốc
+- [backend/tests/unit/test_repo_setup.py](../../backend/tests/unit/test_repo_setup.py) — 3 unit test khóa khung repo và quy tắc chống lộ bí mật
 
 **Lợi ích thực tế và đánh đổi / giới hạn:**
 - **Lợi ích:** Cây Git sạch rõ ràng, dễ kiểm tra diff cho từng chức năng sau này; có chốt chặn tự động nếu ai đó vô tình xóa quy tắc `.env` trong `.gitignore` hoặc commit nhầm file `.key`/`.pem`.
@@ -364,8 +365,8 @@ Bài tập: tự viết lại handler 404 và test so sánh đúng ba khóa JSON
 
 **Tự kiểm tra:**
 1. Chạy `git check-ignore -v --no-index .env` và `git check-ignore -v --no-index .env.example`, giải thích vì sao lệnh thứ hai cho thấy quy tắc phủ định `!`.
-2. Giải thích vì sao sửa `docs/update.md` vẫn hiện trong `git status` dù `.gitignore` có dòng `docs/`.
-3. Chạy `pytest -v tests/unit/test_repo_setup.py` trong `backend/` để xác nhận 3/3 ca đạt. Liên hệ `docs/quy_tac.md` — Giai đoạn 0: Nền tảng phát triển phần mềm.
+2. Giải thích vì sao sửa `docs/tien_do/update.md` vẫn hiện trong `git status` dù `.gitignore` có dòng `docs/`.
+3. Chạy `pytest -v tests/unit/test_repo_setup.py` trong `backend/` để xác nhận 3/3 ca đạt. Liên hệ [quy chuẩn học tập](../chung/quy_tac.md#p1-3-lo-trinh) — Giai đoạn 0: Nền tảng phát triển phần mềm.
 
 ## 11. Dựng môi trường từ thư mục clone sạch, thư mục rỗng trong Git và kiểm thử `README.md` — mục 1.10 (2026-12-21)
 
@@ -376,9 +377,9 @@ Bài tập: tự viết lại handler 404 và test so sánh đúng ba khóa JSON
 **So sánh cũ vs mới:**
 - **Cách cũ (trước mục 1.10):** `README.md` chỉ hướng dẫn Backend FastAPI và PostgreSQL, chưa có bước cài/chạy Frontend Next.js, thiếu tuyên bố công cụ không chính thức, còn liên kết gãy tới `quy_tac_cau_truc_thu_muc.md` ở gốc, và chưa từng chạy thử trên một thư mục `git clone` sạch — dẫn tới lỗi ẩn: thư mục `data/` và `scripts/` biến mất khi người khác clone repo, làm `test_repo_setup.py` báo lỗi ngay lúc chạy `pytest`.
 - **Cách mới (sau mục 1.10):**
-  1. [README.md](../README.md) có tuyên bố công cụ không chính thức ngay đầu trang, hướng dẫn 4 bước liền mạch (PostgreSQL → Backend → Frontend → Xác minh) và toàn bộ liên kết đều trỏ tới file đang tồn tại.
-  2. [data/imports/README.md](../data/imports/README.md) (tận dụng đúng ngoại lệ `!/data/imports/**/README.md` sẵn có trong `.gitignore`) và [scripts/.gitkeep](../scripts/.gitkeep) giúp mọi bản `git clone` sạch tự động có đủ thư mục khung `data/` và `scripts/` mà không phải sửa yếu test cũ.
-  3. [backend/tests/unit/test_readme_setup.py](../backend/tests/unit/test_readme_setup.py) tự động khóa tuyên bố không chính thức, danh sách lệnh dựng cốt lõi và kiểm tra 0 liên kết file tương đối bị gãy.
+  1. [README.md](../../README.md) có tuyên bố công cụ không chính thức ngay đầu trang, hướng dẫn 4 bước liền mạch (PostgreSQL → Backend → Frontend → Xác minh) và toàn bộ liên kết đều trỏ tới file đang tồn tại.
+  2. [data/imports/README.md](../../data/imports/README.md) (tận dụng đúng ngoại lệ `!/data/imports/**/README.md` sẵn có trong `.gitignore`) và [scripts/.gitkeep](../../scripts/.gitkeep) giúp mọi bản `git clone` sạch tự động có đủ thư mục khung `data/` và `scripts/` mà không phải sửa yếu test cũ.
+  3. [backend/tests/unit/test_readme_setup.py](../../backend/tests/unit/test_readme_setup.py) tự động khóa tuyên bố không chính thức, danh sách lệnh dựng cốt lõi và kiểm tra 0 liên kết file tương đối bị gãy.
 
 **Bản chất và nguyên lý hoạt động:**
 - **Git chỉ theo dõi file (blob), không theo dõi thư mục rỗng:** Cây đối tượng của Git (`tree`) chỉ tồn tại khi bên trong có ít nhất một file. Vì vậy một test vượt qua trên máy tác giả (nơi đã `mkdir data scripts` từ trước) vẫn có thể **thất bại ngay lập tức trên máy người khác sau khi `git clone`** — đó là lý do kiểm chứng trên thư mục clone sạch cực kỳ giá trị.
@@ -386,10 +387,10 @@ Bài tập: tự viết lại handler 404 và test so sánh đúng ba khóa JSON
 - **Đọc HTML UTF-8 trong PowerShell 5.1:** Khi kiểm tra trang tiếng Việt qua `Invoke-WebRequest` trong Windows PowerShell 5.1, thuộc tính `.Content` đôi khi giải mã sai bảng mã mặc định; đọc qua `[System.Text.Encoding]::UTF8.GetString($resp.RawContentStream.ToArray())` luôn giữ đúng dấu tiếng Việt.
 
 **File và đoạn code liên quan:**
-- [README.md](../README.md) — tuyên bố công cụ không chính thức và quy trình dựng 4 bước
-- [docs/health.md](../docs/health.md) — cập nhật bằng chứng kiểm chứng trên PostgreSQL thật
-- [data/imports/README.md](../data/imports/README.md) & [scripts/.gitkeep](../scripts/.gitkeep) — giữ khung thư mục khi clone sạch
-- [backend/tests/unit/test_readme_setup.py](../backend/tests/unit/test_readme_setup.py) — 3 unit test khóa README và liên kết
+- [README.md](../../README.md) — tuyên bố công cụ không chính thức và quy trình dựng 4 bước
+- [docs/health.md](../health.md) — cập nhật bằng chứng kiểm chứng trên PostgreSQL thật
+- [data/imports/README.md](../../data/imports/README.md) & [scripts/.gitkeep](../../scripts/.gitkeep) — giữ khung thư mục khi clone sạch
+- [backend/tests/unit/test_readme_setup.py](../../backend/tests/unit/test_readme_setup.py) — 3 unit test khóa README và liên kết
 
 **Lợi ích thực tế và đánh đổi / giới hạn:**
 - **Lợi ích:** Người mới làm theo đúng `README.md` trên thư mục sạch dựng được đủ DB + Backend + Frontend và chạy xanh `27/27` backend + `8/8` Node trong `70.3` giây (`1.17` phút).
@@ -402,7 +403,7 @@ Bài tập: tự viết lại handler 404 và test so sánh đúng ba khóa JSON
 **Tự kiểm tra:**
 1. Giải thích vì sao một thư mục rỗng tạo bằng `mkdir` không xuất hiện trong `git status` và làm thế nào để Git giữ thư mục đó.
 2. Nêu 2 điểm khác nhau giữa `npm ci` và `npm install`.
-3. Chạy `pytest -v tests/unit/test_readme_setup.py` trong `backend/`, rồi thử sửa tạm 1 link trong `README.md` sang tên file không tồn tại để thấy test lập tức báo `FAILED`. Liên hệ `docs/quy_tac.md` — Giai đoạn 0 và Giai đoạn 10.
+3. Chạy `pytest -v tests/unit/test_readme_setup.py` trong `backend/`, rồi thử sửa tạm 1 link trong `README.md` sang tên file không tồn tại để thấy test lập tức báo `FAILED`. Liên hệ [quy chuẩn học tập](../chung/quy_tac.md#p1-3-lo-trinh) — Giai đoạn 0 và Giai đoạn 10.
 
 ## 12. Kiểm thử E2E nghiệm thu Phase 1 bằng Playwright trên môi trường cô lập (2026-12-21)
 
@@ -413,24 +414,24 @@ Bài tập: tự viết lại handler 404 và test so sánh đúng ba khóa JSON
 **So sánh cũ vs mới:**
 - **Cách cũ (trước khi có Playwright E2E):** Dự án đã có test đơn vị (`tests/unit`, `api.test.mjs` giả lập `fetch`), test hợp đồng API (`tests/api`) và test tích hợp DB (`tests/integration`), nhưng **chưa có bài test tự động mở trình duyệt thật** để bấm nút **Kiểm tra lại** và quan sát giao diện chuyển đổi trực tiếp qua 4 trạng thái (DB bật → DB tắt → DB bật lại → FastAPI tắt). Ngoài ra, thử nghiệm thủ công trên cổng dev (`5432`/`8000`/`3000`) dễ đụng container hoặc làm mất dữ liệu volume `a9e_pgdata` đang dùng.
 - **Cách mới (sau khi thêm Playwright E2E):**
-  1. [frontend/playwright.config.ts](../frontend/playwright.config.ts) và [frontend/e2e/phase1-health.spec.ts](../frontend/e2e/phase1-health.spec.ts) dựng một **stack E2E riêng hoàn toàn** (`docker compose -p a9e-e2e`, cổng `55432`/`18000`/`13000`, DB/user `endfield_e2e`, mật khẩu ngẫu nhiên bằng `crypto.randomBytes(16)` chỉ nằm trong RAM).
+  1. [frontend/playwright.config.ts](../../frontend/playwright.config.ts) và [frontend/e2e/phase1-health.spec.ts](../../frontend/e2e/phase1-health.spec.ts) dựng một **stack E2E riêng hoàn toàn** (`docker compose -p a9e-e2e`, cổng `55432`/`18000`/`13000`, DB/user `endfield_e2e`, mật khẩu ngẫu nhiên bằng `crypto.randomBytes(16)` được sinh riêng cho lần chạy).
   2. Chromium thật mở trang chủ, kiểm tra văn bản/trạng thái từng dòng dịch vụ, **bấm nút `Kiểm tra lại`** thật để xác minh: (a) `router.refresh()` cập nhật Server Component mà **không** reload cứng trang, (b) tắt DB → 503 an toàn + UI báo mất kết nối PostgreSQL trong khi FastAPI vẫn hoạt động, (c) bật lại DB → giữ nguyên `alembic_version` (`3d165599b720`) + tự phục hồi 200 và UI không cần restart backend, (d) tắt FastAPI → UI không sập và báo PostgreSQL `Chưa xác định`.
   3. `afterAll` tự dừng cây tiến trình Next.js/Uvicorn và chạy `docker compose -p a9e-e2e down -v` xóa sạch container/network/volume riêng, không chạm tới dữ liệu dev.
 
 **Bản chất và nguyên lý hoạt động:**
-- **Cô lập bằng `docker compose -p a9e-e2e`:** Tham số `-p` đổi tên project Compose nên Docker tạo network (`a9e-e2e_default`), container (`a9e-e2e-db-1`) và volume (`a9e-e2e_pgdata`) hoàn toàn tách biệt khỏi `a9e` dù dùng chung duy nhất 1 file [docker-compose.yml](../docker-compose.yml).
+- **Cô lập bằng `docker compose -p a9e-e2e`:** Tham số `-p` đổi tên project Compose nên Docker tạo network (`a9e-e2e_default`), container (`a9e-e2e-db-1`) và volume (`a9e-e2e_pgdata`) hoàn toàn tách biệt khỏi `a9e` dù dùng chung duy nhất 1 file [docker-compose.yml](../../docker-compose.yml).
 - **Chứng minh `router.refresh()` là soft refresh (không reload cứng):** Trong ca test 2, Playwright gắn một biến tạm `window.__e2eSoftRefreshMarker = "preserved"` trên trình duyệt trước khi bấm nút **Kiểm tra lại**, rồi đọc lại sau khi nút hoàn tất. Nếu trình duyệt reload cứng như F5, đối tượng `window` bị khởi tạo lại và marker sẽ thành `undefined`; việc marker giữ nguyên `"preserved"` chứng minh Next.js chỉ cập nhật RSC payload tại chỗ.
 - **Vì sao cần `taskkill /PID <pid> /T /F` trên Windows và chạy trực tiếp `node_modules/next/dist/bin/next`?** Nếu chạy `npm run start` qua `cmd.exe`, gọi `proc.kill()` mặc định chỉ giết shell cha mà bỏ lại tiến trình `node` con đang chiếm cổng `13000`. Chạy trực tiếp file binary `next` bằng `process.execPath` kết hợp `taskkill /T /F` đảm bảo giải phóng cổng sạch sẽ.
 - **Vì sao dùng `test.describe.serial` và `workers: 1`?** 5 ca test chia sẻ một vòng đời hạ tầng thực tế theo đúng trình tự chuyển trạng thái (`Khỏe → Tắt DB → Bật lại DB → Tắt FastAPI`), nên phải chạy tuần tự trên 1 worker để không xung đột trạng thái DB.
 - **Tách 2 project `chromium` (ngầm) vs `chromium-headed` (`slowMo: 500ms`) — so sánh cũ vs mới:**
   - *Cách cũ:* Chỉ có 1 project `chromium` (`headless: true`); nếu cố đọc `process.argv.includes("--headed")` trong `playwright.config.ts` để bật `slowMo` thì **worker child process của Playwright không nhận cờ CLI `--headed` trong `process.argv`**, nên `slowMo` không được áp dụng thật khi chạy.
-  - *Cách mới:* Khai báo 2 project tường minh trong [playwright.config.ts](../frontend/playwright.config.ts) (`chromium` với `headless: true`; `chromium-headed` với `headless: false, launchOptions: { slowMo: 500 }`) và gắn 2 script riêng trong [package.json](../frontend/package.json): `npm run test:e2e` (chọn `--project=chromium`) và `npm run test:e2e:headed` (chọn `--project=chromium-headed`). Cách này hoạt động giống hệt nhau trên Windows PowerShell, macOS và Linux mà không cần cài thêm `cross-env`, đồng thời áp dụng `slowMo: 500ms` chắc chắn trong worker.
+  - *Cách mới:* Khai báo 2 project tường minh trong [playwright.config.ts](../../frontend/playwright.config.ts) (`chromium` với `headless: true`; `chromium-headed` với `headless: false, launchOptions: { slowMo: 500 }`) và gắn 2 script riêng trong [package.json](../../frontend/package.json): `npm run test:e2e` (chọn `--project=chromium`) và `npm run test:e2e:headed` (chọn `--project=chromium-headed`). Cách này hoạt động giống hệt nhau trên Windows PowerShell, macOS và Linux mà không cần cài thêm `cross-env`, đồng thời áp dụng `slowMo: 500ms` chắc chắn trong worker.
 
 **File và đoạn code liên quan:**
-- [frontend/package.json](../frontend/package.json) — thêm devDependency `@playwright/test` và script `test:e2e`
-- [frontend/playwright.config.ts](../frontend/playwright.config.ts) — cấu hình Playwright (`workers: 1`, `chromium`, `retries: 0`)
-- [frontend/e2e/phase1-health.spec.ts](../frontend/e2e/phase1-health.spec.ts) — harness môi trường cô lập và 5 kịch bản nghiệm thu Phase 1
-- [frontend/.gitignore](../frontend/.gitignore) & [frontend/eslint.config.mjs](../frontend/eslint.config.mjs) — bỏ qua thư mục kết quả test Playwright
+- [frontend/package.json](../../frontend/package.json) — thêm devDependency `@playwright/test` và script `test:e2e`
+- [frontend/playwright.config.ts](../../frontend/playwright.config.ts) — cấu hình Playwright (`workers: 1`, `chromium`, `chromium-headed`, `retries: 0`)
+- [frontend/e2e/phase1-health.spec.ts](../../frontend/e2e/phase1-health.spec.ts) — harness môi trường cô lập và 5 kịch bản nghiệm thu Phase 1
+- [frontend/.gitignore](../../frontend/.gitignore) & [frontend/eslint.config.mjs](../../frontend/eslint.config.mjs) — bỏ qua thư mục kết quả test Playwright
 
 **Lợi ích thực tế và đánh đổi / giới hạn:**
 - **Lợi ích:** Nghiệm thu tự động bằng 1 lệnh (`npm run test:e2e`) toàn bộ chuỗi tích hợp thật từ trình duyệt → Next.js → FastAPI → PostgreSQL, lấp kín khoảng trống cuối cùng của Phase 1 mà không ảnh hưởng môi trường dev.
@@ -443,5 +444,5 @@ Bài tập: tự viết lại handler 404 và test so sánh đúng ba khóa JSON
 
 **Tự kiểm tra:**
 1. Giải thích vì sao chạy `docker compose -p a9e-e2e down -v` không xóa mất volume `a9e_pgdata` của môi trường dev.
-2. Giải thích cách ca test 2 trong [phase1-health.spec.ts](../frontend/e2e/phase1-health.spec.ts) phân biệt `router.refresh()` với reload cứng trình duyệt.
-3. Chạy `npm run test:e2e` trong `frontend/` rồi kiểm tra `docker ps -a --filter name=a9e-e2e` và `docker volume ls --filter name=a9e-e2e` đều trống. Liên hệ `docs/quy_tac.md` — Giai đoạn 2 và Giai đoạn 10.
+2. Giải thích cách ca test 2 trong [phase1-health.spec.ts](../../frontend/e2e/phase1-health.spec.ts) phân biệt `router.refresh()` với reload cứng trình duyệt.
+3. Chạy `npm run test:e2e` trong `frontend/` rồi kiểm tra `docker ps -a --filter name=a9e-e2e` và `docker volume ls --filter name=a9e-e2e` đều trống. Liên hệ [quy chuẩn học tập](../chung/quy_tac.md#p1-3-lo-trinh) — Giai đoạn 2 và Giai đoạn 10.
