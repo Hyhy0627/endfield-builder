@@ -2,6 +2,69 @@
 
 Đọc mục mới nhất trước. Quy chuẩn và mẫu ghi nhật ký xem tại [docs/quy_tac.md](quy_tac.md#phan-2-nhat-ky). [Backlog v3](endfield_ai_team_builder_v3.md#backlog) ghi việc cần làm. Chỉ ghi khi có thay đổi code (mã nguồn, cấu hình chạy, database, API, test); không cần ghi cho thay đổi riêng file `.md`.
 
+## [2026-12-21] — Mục 1.1: Khởi tạo Git và khung repo
+
+- **Phiên bản/Commit:** Chưa có tại thời điểm ghi; tra commit chứa mục nhật ký này trên nhánh `develop`.
+- **Trạng thái:** Hoàn thành
+- **Mức độ ảnh hưởng:** LOW
+- **Phạm vi:** DevOps / Docs
+- **Loại thay đổi:** ADD / MODIFY / DELETE / CONFIG
+
+### 1. Mục tiêu
+Hoàn tất tiêu chí nghiệm thu mục `1.1`: đưa cây làm việc Git về trạng thái sạch hoàn toàn theo lựa chọn của người phụ trách (giữ `docs/` và thêm `.agents/` vào `.gitignore`, đồng bộ `AGENTS.md`, bỏ 2 file tài liệu cũ ở thư mục gốc), xác minh `git check-ignore --no-index .env` không tạo file bí mật và bổ sung file unit test riêng cho khung repo.
+
+### 2. Chi tiết thay đổi
+
+| Loại | File / Thành phần | Nội dung trước | Nội dung sau |
+|---|---|---|---|
+| CONFIG / MODIFY | `.gitignore` | Chưa có quy tắc bỏ qua `docs/` (cho file mới chưa theo dõi) và `.agents/`. | Giữ `docs/` và bổ sung `.agents/` để các tài liệu cục bộ mới trong `docs/` và 8 skill FE cài cục bộ trong `.agents/` không làm bẩn `git status`; vẫn giữ nguyên quy tắc bỏ qua `.env` và `.env.*` (`!.env.example`). |
+| ADD | `backend/tests/unit/test_repo_setup.py` | Chưa có unit test tự động cho khung repo và quy tắc bỏ qua bí mật. | Thêm 3 ca test: kiểm tra đủ file/thư mục khung ở gốc (`AGENTS.md`, `.gitignore`, `.env.example`, `README.md`, `docker-compose.yml`, `frontend/`, `backend/`, `data/`, `docs/`, `scripts/`), kiểm tra `git check-ignore -v --no-index .env` / `.env.local` / `.agents/...` mà không tạo `.env` thật, và kiểm tra `git ls-files` không theo dõi `.env`, `*.pem`, `*.key`, `*.p12`, `*.pfx`. |
+| MODIFY | `AGENTS.md` | Bản rút gọn 63 dòng, trỏ tới `docs/update.md` cũ và tên skill cũ. | Cập nhật đầy đủ quy tắc học tập (so sánh cũ vs mới vào `docs/learn.md`), quy chuẩn nhật ký vào `docs/update.md` (chỉ ghi khi code thay đổi), liên kết tới `docs/quy_tac.md` và tên skill `lam-mot-chuc-nang`. |
+| DELETE | `mau-yeu-cau-va-bao-cao.md`, `quy_tac_cau_truc_thu_muc.md` (thư mục gốc) | Nằm ở thư mục gốc repo. | Đã xóa bản ở thư mục gốc theo xác nhận của người phụ trách (bản cục bộ nằm trong `docs/` được giữ ngoài Git bởi quy tắc `docs/` trong `.gitignore`). Không ảnh hưởng mã ứng dụng, DB hay API. |
+| MODIFY | `docs/endfield_ai_team_builder_v3.md` | Mục 1.1 ở trạng thái `[ ]`, Phase 1 có 7 mục đạt. | Đánh dấu `[x]` mục 1.1 kèm ngày `2026-12-21` và bằng chứng; cập nhật tổng quan Phase 1 lên 8 mục đạt. |
+| MODIFY | `docs/learn.md` | Có 9 mục kiến thức (tới mục 1.3). | Bổ sung mục 10 giải thích cơ chế `tracked` vs `untracked` với `.gitignore`, lệnh `git check-ignore --no-index` và so sánh cũ vs mới cho mục 1.1. |
+| MODIFY | `docs/quy_tac.md` | Bảng tổng quan mục 10 ghi `21/21` test backend. | Cập nhật trạng thái `Automated tests` lên `24/24` backend (`3` unit + `15` API + `6` tích hợp DB) và `8/8` frontend Node. |
+| MODIFY | `docs/update.md` | Mục mới nhất là 1.3. | Thêm mục nhật ký `[2026-12-21]` cho mục 1.1. |
+
+### 3. Tác động kỹ thuật
+- Frontend: Không ảnh hưởng mã nguồn; `node --test frontend/src/lib/api.test.mjs` đạt `8/8`.
+- Backend/API: Không ảnh hưởng mã ứng dụng; bổ sung 3 unit test trong `backend/tests/unit/test_repo_setup.py`.
+- Database/migration: Không ảnh hưởng schema hay migration.
+- Thuật toán/AI: Đồng bộ chỉ dẫn làm việc cho AI trong `AGENTS.md` (skill `lam-mot-chuc-nang`, quy tắc học/so sánh cũ vs mới, nhật ký chỉ ghi khi code đổi).
+- Nguồn dữ liệu: Không ảnh hưởng.
+- Cấu hình/deployment: Cập nhật `.gitignore` (thêm `docs/` cho file chưa theo dõi và `.agents/`); không tạo `.env`, không commit bí mật.
+- Tương thích ngược: 6 file vốn đã theo dõi trong `docs/` (`data-source.md`, `endfield_ai_team_builder_v3.md`, `health.md`, `learn.md`, `quy_tac.md`, `update.md`) vẫn tiếp tục được Git theo dõi bình thường; các file mới trong `docs/` và `.agents/` chỉ nằm cục bộ.
+
+### 4. File bị ảnh hưởng
+- `.gitignore`
+- `AGENTS.md`
+- `backend/tests/unit/test_repo_setup.py`
+- `mau-yeu-cau-va-bao-cao.md` (DELETE)
+- `quy_tac_cau_truc_thu_muc.md` (DELETE)
+- `docs/endfield_ai_team_builder_v3.md`
+- `docs/learn.md`
+- `docs/quy_tac.md`
+- `docs/update.md`
+
+### 5. Kiểm thử và xác minh
+- `git check-ignore -v --no-index .env` → `.gitignore:2:.env	.env` (không tạo file `.env`).
+- `pytest -v tests/unit/test_repo_setup.py` → **3 passed in 0.18s**.
+- Toàn bộ backend `pytest -v` (chạy với PostgreSQL tạm rồi dọn bằng `docker compose down -v`) → **24 passed in 1.15s** (3 unit + 15 API + 6 tích hợp DB, 0 failed, 0 skipped).
+- `node --test frontend/src/lib/api.test.mjs` → **8 passed** (0 failed, 0 skipped; còn cảnh báo `MODULE_TYPELESS_PACKAGE_JSON` có sẵn).
+- Sau commit: kiểm tra `git status --short` trả về rỗng (Git sạch hoàn toàn).
+- Nội dung chưa kiểm chứng: Không chạy `npm run lint`/`npm run build` frontend vì không sửa mã frontend.
+
+### 6. Rủi ro và lưu ý
+- Vì `.gitignore` có `docs/`, khi cần đưa một file tài liệu mới trong `docs/` lên Git sau này phải dùng `git add -f <file>` (hoặc bỏ dòng `docs/` khỏi `.gitignore`).
+- Hai file `mau-yeu-cau-va-bao-cao.md` và `quy_tac_cau_truc_thu_muc.md` không còn trên nhánh remote sau khi xóa ở gốc (bản hiện hành giữ cục bộ trong `docs/`).
+
+### 7. Tài liệu học liên quan
+- `docs/quy_tac.md` — Giai đoạn 0: Nền tảng phát triển phần mềm (Git, `.gitignore`, bảo vệ bí mật).
+- `docs/learn.md` — Mục 10: Quản lý `.gitignore`, trạng thái `tracked` vs `untracked` trong Git và kiểm thử khung repo (mục 1.1).
+
+### 8. Việc còn lại
+- [ ] Còn 2 mục mở ở Phase 1: `1.2` (người phụ trách duyệt D1) và `1.10` (`README.md` chạy đầy đủ môi trường + tuyên bố công cụ không chính thức).
+
 ## [2026-12-21] — Mục 1.3: PostgreSQL qua Docker Compose
 
 - **Phiên bản/Commit:** Chưa có tại thời điểm ghi; tra commit chứa mục nhật ký này trên nhánh `develop`.

@@ -1130,7 +1130,7 @@ Cập nhật bảng này khi có thay đổi trạng thái đáng kể. Không �
 | AI explanation | Chưa xác minh | Chưa triển khai (thuộc Phase 6) |
 | Official data adapter | Interface theo thiết kế ban đầu | Không giả định endpoint chính thức |
 | Docker | Đã xác minh (2026-12-21) | PostgreSQL 17 `healthy` trên `127.0.0.1:5432`, giữ dữ liệu qua `down`/`up` với volume `pgdata` và xóa sạch bằng `down -v` |
-| Automated tests | Đạt (2026-12-21) | Backend: `21/21` đạt (15 API + 6 tích hợp DB, 0 lỗi, 0 bỏ qua); Frontend Node: `8/8` đạt |
+| Automated tests | Đạt (2026-12-21) | Backend: `24/24` đạt (3 unit + 15 API + 6 tích hợp DB, 0 lỗi, 0 bỏ qua); Frontend Node: `8/8` đạt |
 
 ---
 

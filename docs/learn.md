@@ -330,3 +330,39 @@ Bài tập: tự viết lại handler 404 và test so sánh đúng ba khóa JSON
 1. Phân biệt `with engine.connect() as conn:` với `with engine.begin() as conn:` trong SQLAlchemy 2.0.
 2. Giải thích vì sao `test_compose_and_env_example_contract` phải kiểm tra cả `POSTGRES_PASSWORD=` không xuất hiện trong `docker-compose.yml` lẫn `POSTGRES_PASSWORD` rỗng trong `.env.example`.
 3. Tự chạy vòng `docker compose up -d --wait` → tạo 1 bảng tạm → `docker compose down` → `docker compose up -d --wait` → `SELECT` lại → `pytest -v tests/integration/test_postgres_compose.py` để xác nhận trực tiếp. Liên hệ `docs/quy_tac.md` — Giai đoạn 5, Giai đoạn 6 và Giai đoạn 10.
+
+## 10. Quản lý `.gitignore`, trạng thái `tracked` vs `untracked` và kiểm thử khung repo — mục 1.1 (2026-12-21)
+
+**Kiến thức / chủ đề kỹ thuật:** Cơ chế `.gitignore` của Git (phân biệt file đã `tracked` và file `untracked`), kiểm tra quy tắc bỏ qua không cần tạo file thật bằng `git check-ignore --no-index`, và viết unit test tự động khóa cấu trúc repo + chống lộ file bí mật.
+
+**Kiến thức cần biết trước:** Git index (staging area), lệnh `git status`, `git ls-files`, `git check-ignore`, quy ước `.env` vs `.env.example`.
+
+**So sánh cũ vs mới:**
+- **Cách cũ (trước mục 1.1 hoàn tất):** Khung thư mục và `.gitignore` đã có từ commit đầu, nhưng cây làm việc còn nhiều thay đổi dở dang (`.gitignore`, `AGENTS.md`, `.agents/` untracked, xóa 2 file ở gốc) nên `git status` không sạch và chưa có unit test tự động xác nhận `.env` luôn bị bỏ qua cũng như không có file khóa bí mật nào lọt vào Git.
+- **Cách mới (sau mục 1.1):**
+  1. [.gitignore](../.gitignore) bổ sung quy tắc bỏ qua `.agents/` (8 skill FE dùng cục bộ) cùng `docs/` (file tài liệu mới cục bộ), giữ nguyên quy tắc chặn `.env`, `.env.*` (ngoại trừ `!.env.example`) và file khóa `*.pem`, `*.key`, `*.p12`, `*.pfx`.
+  2. [backend/tests/unit/test_repo_setup.py](../backend/tests/unit/test_repo_setup.py) kiểm chứng tự động 3 việc: tồn tại đủ file/thư mục khung ở gốc, `git check-ignore --no-index .env` khớp quy tắc mà không tạo `.env`, và `git ls-files` không chứa bất kỳ file bí mật cấm nào.
+  3. Toàn bộ thay đổi được commit gọn lên `develop` giúp `git status --short` trống hoàn toàn.
+
+**Bản chất và nguyên lý hoạt động:**
+- **Tại sao thêm `docs/` vào `.gitignore` mà 6 file trong `docs/` vẫn tiếp tục được Git theo dõi?** `.gitignore` **chỉ áp dụng cho file chưa được theo dõi (`untracked`)**. Bất kỳ file nào đã nằm trong Git index trước đó (`docs/update.md`, `docs/learn.md`, `docs/quy_tac.md`, `docs/endfield_ai_team_builder_v3.md`, `docs/data-source.md`, `docs/health.md`) vẫn tiếp tục được theo dõi khi sửa đổi. Nếu sau này cần thêm một file **mới** nằm trong thư mục bị ignore vào Git, phải chạy `git add -f <đường-dẫn>` (hoặc thêm quy tắc ngoại lệ `!docs/ten-file.md` trong `.gitignore`).
+- **Cờ `--no-index` trong `git check-ignore -v --no-index .env`:** Cho phép kiểm tra xem đường dẫn `.env` có khớp luật `.gitignore` nào hay không **ngay cả khi file `.env` không hề tồn tại trên ổ đĩa** và bất kể trạng thái index — vừa an toàn (không cần tạo file bí mật giả để thử), vừa chỉ rõ số dòng luật khớp (`.gitignore:2:.env`).
+- **Tại sao tách `test_repo_setup.py` vào `backend/tests/unit/`?** Test này chỉ đọc cấu trúc thư mục và gọi lệnh `git` chỉ đọc, chạy hết trong ~0.18 giây mà không cần PostgreSQL hay mạng — hoàn toàn khớp định nghĩa `tests/unit/`.
+
+**File và đoạn code liên quan:**
+- [.gitignore](../.gitignore) — quy tắc bỏ qua bí mật, môi trường và thư mục cục bộ (`docs/`, `.agents/`)
+- [AGENTS.md](../AGENTS.md) — quy tắc làm việc ở thư mục gốc
+- [backend/tests/unit/test_repo_setup.py](../backend/tests/unit/test_repo_setup.py) — 3 unit test khóa khung repo và quy tắc chống lộ bí mật
+
+**Lợi ích thực tế và đánh đổi / giới hạn:**
+- **Lợi ích:** Cây Git sạch rõ ràng, dễ kiểm tra diff cho từng chức năng sau này; có chốt chặn tự động nếu ai đó vô tình xóa quy tắc `.env` trong `.gitignore` hoặc commit nhầm file `.key`/`.pem`.
+- **Đánh đổi / giới hạn:** Giữ `docs/` trong `.gitignore` khiến file mới tạo trong `docs/` mặc định không hiện ở `git status` — người phát triển cần nhớ dùng `git add -f` nếu muốn đưa một tài liệu mới vào Git. Kiểm tra sâu hơn (file `_old/_copy/_final`, cấm import trong `algorithms/`) sẽ được bổ sung ở mục `B.1` (`scripts/check_structure.py`).
+
+**Lỗi thường gặp cần tránh:**
+- Tưởng rằng chỉ cần thêm tên file vào `.gitignore` là Git tự xóa file đã commit trước đó khỏi lịch sử (sai: muốn ngừng theo dõi file đã commit mà vẫn giữ file trên máy phải dùng `git rm --cached <file>`).
+- Quên dấu `!` ở `!.env.example` sau dòng `.env.*` → khiến `.env.example` cũng bị bỏ qua.
+
+**Tự kiểm tra:**
+1. Chạy `git check-ignore -v --no-index .env` và `git check-ignore -v --no-index .env.example`, giải thích vì sao lệnh thứ hai cho thấy quy tắc phủ định `!`.
+2. Giải thích vì sao sửa `docs/update.md` vẫn hiện trong `git status` dù `.gitignore` có dòng `docs/`.
+3. Chạy `pytest -v tests/unit/test_repo_setup.py` trong `backend/` để xác nhận 3/3 ca đạt. Liên hệ `docs/quy_tac.md` — Giai đoạn 0: Nền tảng phát triển phần mềm.
