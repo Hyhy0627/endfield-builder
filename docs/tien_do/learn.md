@@ -498,3 +498,13 @@ Trước B.1, `test_repo_setup.py` kiểm tra các file bắt buộc và tên fi
 1. Giải thích sự khác nhau giữa `default=False` và `server_default=text("false")` trong `GameVersion.is_sample`.
 2. Giải thích vì sao PostgreSQL cần tạo thủ công `ix_sync_runs_data_source_id` dù cột đó đã có `ForeignKey`.
 3. Chạy `pytest -v tests/integration/test_version_source_models.py tests/integration/test_migrations.py` từ `backend/` (khi PostgreSQL đang chạy) để quan sát cả 4 ca ràng buộc và kiểm tra 2 chiều `upgrade`/`downgrade`. Liên hệ [quy_tac.md](../chung/quy_tac.md) — Giai đoạn 5 và Giai đoạn 6.
+
+## 14. Đọc Alembic head trong E2E sau mục 2.1 (2026-12-21)
+
+Ca 4 trong [phase1-health.spec.ts](../../frontend/e2e/phase1-health.spec.ts) kiểm tra PostgreSQL giữ được revision qua một lần dừng và bật lại. Trước đây, test luôn đòi baseline `3d165599b720`. Sau mục 2.1, DB đã nâng cấp đúng lên `b4eb30e93ab3` nhưng phép so sánh với baseline vẫn thất bại.
+
+Trong `beforeAll`, Playwright dùng Python của backend để gọi `ScriptDirectory.from_config(...).get_current_head()` từ thư mục `backend/`. Alembic đọc các file migration để xác định đích. Test lưu đích đó vào `expectedHead` trước khi chạy `upgrade head`. Sau `stop/start`, ca 4 đọc `version_num` từ bảng `alembic_version` bằng SQL và so sánh chính xác với đích đã lưu.
+
+Nếu chỉ lấy kỳ vọng từ DB trước khi dừng, một DB giữ nguyên revision lỗi thời vẫn có thể qua test. Dùng hai nguồn độc lập tránh được trường hợp đó. Đổi lại, bộ test khởi động thêm một tiến trình Python và yêu cầu đúng một head. Phép so sánh revision không xác minh từng cột hoặc ràng buộc.
+
+**Tự kiểm tra.** Chạy `.\.venv\Scripts\python.exe -m alembic heads` tại `backend/` rồi chạy `npm run test:e2e` tại `frontend/`. Dự đoán kết quả ca 4 nếu bảng phiên bản bị trống sau khi bật lại DB. Xem [nguyên tắc so sánh trước và sau](../chung/quy_tac.md#p1-2-nguyen-tac).

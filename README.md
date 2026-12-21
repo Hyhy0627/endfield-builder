@@ -270,7 +270,7 @@ Lệnh này xóa dữ liệu E2E; không bỏ `-p a9e-e2e`, vì `docker compose 
 | Cổng bị chiếm | Dừng đúng phiên test cũ hoặc dùng các biến `E2E_*_PORT` ở trên; không đổi cổng dev để giải quyết E2E |
 | Timeout chờ FastAPI/Next.js | Kiểm tra dependency, cổng và build; chạy `npm run test:e2e:headed` để quan sát hoặc `npm run test:e2e -- --debug` để gỡ lỗi. Harness hiện không lưu stdout/stderr của hai server, không mặc định coi timeout là lỗi UI |
 | Ca sau bị skip | Đọc lỗi đầu tiên và sửa nguyên nhân, sau đó chạy lại cả bộ serial |
-| Revision Alembic không khớp | Test hiện so với baseline `3d165599b720`; khi có migration mới phải xem xét lại kỳ vọng theo thay đổi schema, không sửa test chỉ để xanh |
+| Revision Alembic không khớp | Ca E2E số 4 so sánh `alembic_version` sau khi bật lại DB với `head` đọc từ file migration trước khi nâng cấp. Chạy `.\.venv\Scripts\python.exe -m alembic heads` trong `backend/` để kiểm tra có đúng một head, rồi kiểm tra log nâng cấp và volume của `a9e-e2e`. |
 | `Read-Host` không nhận `-MaskInput` khi setup dev | Mở PowerShell 7.1+ bằng `pwsh`; phần E2E không cần nhập mật khẩu dev |
 
 ## Migration với Alembic

@@ -106,6 +106,7 @@ test.describe.serial("Phase 1 E2E — Next.js → FastAPI → PostgreSQL (môi t
   let backendProc: ChildProcess | null = null;
   let frontendProc: ChildProcess | null = null;
   let sharedPage: Page;
+  let expectedHead: string;
 
   test.beforeAll(async ({ browser }) => {
     // Dọn môi trường test cũ (nếu tồn tại) để đảm bảo khởi đầu sạch
@@ -120,6 +121,20 @@ test.describe.serial("Phase 1 E2E — Next.js → FastAPI → PostgreSQL (môi t
 
     // 2. Chạy Alembic upgrade head trên DB E2E riêng
     const backendPython = findBackendPython();
+    // Lấy kỳ vọng từ các file migration, độc lập với dữ liệu trong volume E2E.
+    const readHead = [
+      "from alembic.config import Config",
+      "from alembic.script import ScriptDirectory",
+      "scripts = ScriptDirectory.from_config(Config('alembic.ini'))",
+      "print(scripts.get_current_head() or '')",
+    ].join("\n");
+    expectedHead = execFileSync(backendPython, ["-c", readHead], {
+      cwd: BACKEND_DIR,
+      env: TEST_ENV,
+      encoding: "utf8",
+    }).trim();
+    expect(expectedHead, "Không tìm thấy revision head trong thư mục migration").not.toBe("");
+
     execFileSync(backendPython, ["-m", "alembic", "upgrade", "head"], {
       cwd: BACKEND_DIR,
       env: TEST_ENV,
@@ -276,7 +291,7 @@ test.describe.serial("Phase 1 E2E — Next.js → FastAPI → PostgreSQL (môi t
       "-c",
       "SELECT version_num FROM alembic_version;",
     ]);
-    expect(revision).toBe("3d165599b720");
+    expect(revision).toBe(expectedHead);
 
     const healthRecovered = await request.get(`${BACKEND_URL}/api/v1/health`);
     expect(healthRecovered.status()).toBe(200);

@@ -17,7 +17,52 @@ Xem [quy chuẩn ghi nhật ký](../chung/quy_tac.md#phan-2-nhat-ky) và [tiến
 | AI explanation | Chưa xác minh | Chưa triển khai (thuộc Phase 6) |
 | Official data adapter | Đã chốt D1 (2026-12-21): chưa triển khai có chủ đích | MVP dùng dữ liệu mẫu (`is_sample = true`); nguồn chính thức chỉ đối chiếu, không nhập catalog thật hay đồng bộ tài khoản và không giả định endpoint |
 | Docker | Đã xác minh (2026-12-21) | PostgreSQL 17 `healthy` trên `127.0.0.1:5432`, giữ dữ liệu qua `down`/`up` với volume `pgdata` và xóa sạch bằng `down -v` |
-| Automated tests | Đạt (2026-12-21) | Backend: `36/36` đạt (11 unit + 15 API + 10 tích hợp DB, 0 lỗi, 0 bỏ qua); Frontend Node: `8/8` đạt; cấu trúc B.1 đạt |
+| Automated tests | Đạt (2026-12-21) | Backend 36/36 (11 unit + 15 API + 10 tích hợp DB), Node 8/8, E2E Chromium 5/5 với head động sau 2.1, cấu trúc B.1 đạt |
+
+## [2026-12-21] — E2E kiểm tra Alembic head sau mục 2.1
+
+- **Phiên bản/Commit:** Chưa có tại thời điểm ghi, tra commit chứa mục này.
+- **Trạng thái:** Hoàn thành
+- **Mức độ ảnh hưởng:** LOW
+- **Phạm vi:** Frontend / Docs
+- **Loại thay đổi:** FIX / MODIFY
+
+### 1. Mục tiêu
+
+Giữ phép kiểm tra revision sau khi PostgreSQL khởi động lại chính xác qua các lần bổ sung migration.
+
+### 2. Chi tiết thay đổi
+
+| Loại | Thành phần | Trước | Sau |
+|---|---|---|---|
+| FIX | E2E ca 4 | So với baseline cố định | Đọc head từ file migration trước khi nâng cấp rồi so với SQL sau khi bật lại DB |
+| MODIFY | Tài liệu | Hướng dẫn đối chiếu baseline | Hướng dẫn kiểm tra head và giải thích hai nguồn dữ liệu |
+
+### 3. Tác động kỹ thuật
+
+Thêm một lần gọi Python trong thiết lập E2E. Giữ nguyên mã chạy frontend, backend, API, DB, migration, thuật toán, AI, nguồn dữ liệu và cấu hình triển khai. Lệnh chạy test giữ nguyên.
+
+### 4. File bị ảnh hưởng
+
+`frontend/e2e/phase1-health.spec.ts`, `README.md`, `docs/tien_do/learn.md`, `docs/tien_do/update.md`.
+
+### 5. Kiểm thử và xác minh
+
+- Trước sửa, `npm run test:e2e` đạt 3 ca, ca 4 nhận `b4eb30e93ab3` thay vì `3d165599b720`, ca 5 không chạy do chạy tuần tự.
+- Sau sửa, cùng lệnh đạt 5/5 trên Chromium. `node --test src/lib/api.test.mjs` đạt 8/8. `npm run lint`, `npm run build` và `python scripts/check_structure.py` đạt.
+- `python -m pytest -q` đạt 36/36 trên PostgreSQL cô lập. Không chạy chế độ mở trình duyệt của cùng bộ E2E.
+
+### 6. Rủi ro và lưu ý
+
+Thiết lập yêu cầu một head duy nhất, phù hợp với `upgrade head`. Chưa thử trên cây migration rỗng hoặc nhiều head.
+
+### 7. Tài liệu học liên quan
+
+Mục 14 của [learn.md](learn.md) và [quy tắc so sánh trước và sau](../chung/quy_tac.md#p1-2-nguyen-tac).
+
+### 8. Việc còn lại
+
+Đã xử lý ghi chú E2E của mục 2.1. Không cần đổi mã kỳ vọng khi thêm migration nối tiếp.
 
 ## [2026-12-21] — Mục 2.1: Bảng phiên bản và nguồn (`game_versions`, `data_sources`, `sync_runs`)
 
