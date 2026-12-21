@@ -1,6 +1,6 @@
 # Arknights: Endfield AI Team Builder
 
-Phase 1 đã có khung FastAPI và cấu hình PostgreSQL riêng. Backend hiện chạy độc lập với Docker. Kết nối DB, migration, Health API và Next.js chưa triển khai.
+FastAPI kết nối PostgreSQL qua SQLAlchemy 2.0 và Psycopg 3. Khi khởi động, ứng dụng kiểm tra kết nối bằng `SELECT 1` và dừng nếu không truy cập được database. Migration, Health API và Next.js chưa triển khai.
 
 ## Backend FastAPI trên Windows
 
@@ -12,9 +12,10 @@ py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-Khi đã có `backend/.venv`, chạy từ thư mục `backend`. Gọi trực tiếp Python trong môi trường ảo để tránh dùng nhầm thư viện toàn máy.
+Nếu đã có môi trường ảo từ trước, chạy lại lệnh cài `requirements.txt` trong `backend`. Từ thư mục này, chạy `Set-Location ..` rồi làm theo [hướng dẫn PostgreSQL](#postgresql-trên-windows). Sau khi dịch vụ `db` báo `healthy`, chạy các lệnh sau trong **cùng phiên PowerShell** để dùng chung biến môi trường. Backend kết nối tới `127.0.0.1` qua cổng `POSTGRES_PORT` và không tự đọc file `.env`.
 
 ```powershell
+Set-Location backend
 .\.venv\Scripts\python.exe -m pip check
 .\.venv\Scripts\python.exe -m pytest -q
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
@@ -24,7 +25,7 @@ Mở [Swagger UI](http://127.0.0.1:8000/docs) hoặc [OpenAPI JSON](http://127.0
 
 ## PostgreSQL trên Windows
 
-Mở PowerShell 7 tại thư mục gốc dự án. Cần Git và Docker Desktop đang chạy Linux containers. Kiểm tra công cụ bằng các lệnh sau.
+Mở PowerShell 7 tại thư mục gốc dự án. Khởi động PostgreSQL trước khi chạy backend hoặc test tích hợp. Cần Git và Docker Desktop đang chạy Linux containers. Kiểm tra công cụ bằng các lệnh sau.
 
 ```powershell
 git --version
