@@ -403,3 +403,42 @@ Bài tập: tự viết lại handler 404 và test so sánh đúng ba khóa JSON
 1. Giải thích vì sao một thư mục rỗng tạo bằng `mkdir` không xuất hiện trong `git status` và làm thế nào để Git giữ thư mục đó.
 2. Nêu 2 điểm khác nhau giữa `npm ci` và `npm install`.
 3. Chạy `pytest -v tests/unit/test_readme_setup.py` trong `backend/`, rồi thử sửa tạm 1 link trong `README.md` sang tên file không tồn tại để thấy test lập tức báo `FAILED`. Liên hệ `docs/quy_tac.md` — Giai đoạn 0 và Giai đoạn 10.
+
+## 12. Kiểm thử E2E nghiệm thu Phase 1 bằng Playwright trên môi trường cô lập (2026-12-21)
+
+**Kiến thức / chủ đề kỹ thuật:** Kiểm thử End-to-End (E2E) trên trình duyệt thật (Playwright Chromium), cô lập hoàn toàn môi trường test (project Docker Compose riêng, cổng riêng, mật khẩu ngẫu nhiên trong bộ nhớ), kiểm chứng soft refresh `router.refresh()` của Next.js App Router và quản lý vòng đời tiến trình con trên Windows.
+
+**Kiến thức cần biết trước:** Server Component vs Client Component (`RefreshButton.tsx`), `useRouter().refresh()`, Docker Compose project name (`-p`), `child_process.spawn` / `execFileSync` trong Node.js, HTTP 200/404/503.
+
+**So sánh cũ vs mới:**
+- **Cách cũ (trước khi có Playwright E2E):** Dự án đã có test đơn vị (`tests/unit`, `api.test.mjs` giả lập `fetch`), test hợp đồng API (`tests/api`) và test tích hợp DB (`tests/integration`), nhưng **chưa có bài test tự động mở trình duyệt thật** để bấm nút **Kiểm tra lại** và quan sát giao diện chuyển đổi trực tiếp qua 4 trạng thái (DB bật → DB tắt → DB bật lại → FastAPI tắt). Ngoài ra, thử nghiệm thủ công trên cổng dev (`5432`/`8000`/`3000`) dễ đụng container hoặc làm mất dữ liệu volume `a9e_pgdata` đang dùng.
+- **Cách mới (sau khi thêm Playwright E2E):**
+  1. [frontend/playwright.config.ts](../frontend/playwright.config.ts) và [frontend/e2e/phase1-health.spec.ts](../frontend/e2e/phase1-health.spec.ts) dựng một **stack E2E riêng hoàn toàn** (`docker compose -p a9e-e2e`, cổng `55432`/`18000`/`13000`, DB/user `endfield_e2e`, mật khẩu ngẫu nhiên bằng `crypto.randomBytes(16)` chỉ nằm trong RAM).
+  2. Chromium thật mở trang chủ, kiểm tra văn bản/trạng thái từng dòng dịch vụ, **bấm nút `Kiểm tra lại`** thật để xác minh: (a) `router.refresh()` cập nhật Server Component mà **không** reload cứng trang, (b) tắt DB → 503 an toàn + UI báo mất kết nối PostgreSQL trong khi FastAPI vẫn hoạt động, (c) bật lại DB → giữ nguyên `alembic_version` (`3d165599b720`) + tự phục hồi 200 và UI không cần restart backend, (d) tắt FastAPI → UI không sập và báo PostgreSQL `Chưa xác định`.
+  3. `afterAll` tự dừng cây tiến trình Next.js/Uvicorn và chạy `docker compose -p a9e-e2e down -v` xóa sạch container/network/volume riêng, không chạm tới dữ liệu dev.
+
+**Bản chất và nguyên lý hoạt động:**
+- **Cô lập bằng `docker compose -p a9e-e2e`:** Tham số `-p` đổi tên project Compose nên Docker tạo network (`a9e-e2e_default`), container (`a9e-e2e-db-1`) và volume (`a9e-e2e_pgdata`) hoàn toàn tách biệt khỏi `a9e` dù dùng chung duy nhất 1 file [docker-compose.yml](../docker-compose.yml).
+- **Chứng minh `router.refresh()` là soft refresh (không reload cứng):** Trong ca test 2, Playwright gắn một biến tạm `window.__e2eSoftRefreshMarker = "preserved"` trên trình duyệt trước khi bấm nút **Kiểm tra lại**, rồi đọc lại sau khi nút hoàn tất. Nếu trình duyệt reload cứng như F5, đối tượng `window` bị khởi tạo lại và marker sẽ thành `undefined`; việc marker giữ nguyên `"preserved"` chứng minh Next.js chỉ cập nhật RSC payload tại chỗ.
+- **Vì sao cần `taskkill /PID <pid> /T /F` trên Windows và chạy trực tiếp `node_modules/next/dist/bin/next`?** Nếu chạy `npm run start` qua `cmd.exe`, gọi `proc.kill()` mặc định chỉ giết shell cha mà bỏ lại tiến trình `node` con đang chiếm cổng `13000`. Chạy trực tiếp file binary `next` bằng `process.execPath` kết hợp `taskkill /T /F` đảm bảo giải phóng cổng sạch sẽ.
+- **Vì sao dùng `test.describe.serial` và `workers: 1`?** 5 ca test chia sẻ một vòng đời hạ tầng thực tế theo đúng trình tự chuyển trạng thái (`Khỏe → Tắt DB → Bật lại DB → Tắt FastAPI`), nên phải chạy tuần tự trên 1 worker để không xung đột trạng thái DB.
+
+**File và đoạn code liên quan:**
+- [frontend/package.json](../frontend/package.json) — thêm devDependency `@playwright/test` và script `test:e2e`
+- [frontend/playwright.config.ts](../frontend/playwright.config.ts) — cấu hình Playwright (`workers: 1`, `chromium`, `retries: 0`)
+- [frontend/e2e/phase1-health.spec.ts](../frontend/e2e/phase1-health.spec.ts) — harness môi trường cô lập và 5 kịch bản nghiệm thu Phase 1
+- [frontend/.gitignore](../frontend/.gitignore) & [frontend/eslint.config.mjs](../frontend/eslint.config.mjs) — bỏ qua thư mục kết quả test Playwright
+
+**Lợi ích thực tế và đánh đổi / giới hạn:**
+- **Lợi ích:** Nghiệm thu tự động bằng 1 lệnh (`npm run test:e2e`) toàn bộ chuỗi tích hợp thật từ trình duyệt → Next.js → FastAPI → PostgreSQL, lấp kín khoảng trống cuối cùng của Phase 1 mà không ảnh hưởng môi trường dev.
+- **Đánh đổi / giới hạn:** Chạy chậm hơn unit/API test (~31 giây do phải dựng PostgreSQL, chạy Alembic, bật Uvicorn/Next.js và tắt/bật DB thật); yêu cầu Docker Desktop đang chạy và đã tải trình duyệt Chromium (`npx playwright install chromium`).
+
+**Lỗi thường gặp cần tránh:**
+- Dùng chung tên project Compose hoặc chung cổng `5432`/`8000`/`3000` giữa E2E và dev → gây xung đột cổng hoặc vô tình chạy `down -v` xóa mất dữ liệu dev.
+- Quên chạy `npm run build` sau khi sửa code frontend (trước khi `next start` chạy trong E2E) → E2E sẽ test nhầm bản build `.next` cũ.
+- Quên `afterAll` dọn tiến trình và volume khi test lỗi giữa chừng → làm rò rỉ container/cổng cho lần chạy sau.
+
+**Tự kiểm tra:**
+1. Giải thích vì sao chạy `docker compose -p a9e-e2e down -v` không xóa mất volume `a9e_pgdata` của môi trường dev.
+2. Giải thích cách ca test 2 trong [phase1-health.spec.ts](../frontend/e2e/phase1-health.spec.ts) phân biệt `router.refresh()` với reload cứng trình duyệt.
+3. Chạy `npm run test:e2e` trong `frontend/` rồi kiểm tra `docker ps -a --filter name=a9e-e2e` và `docker volume ls --filter name=a9e-e2e` đều trống. Liên hệ `docs/quy_tac.md` — Giai đoạn 2 và Giai đoạn 10.

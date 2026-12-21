@@ -565,7 +565,7 @@ Chỉ triển khai phần phụ thuộc sau khi người phụ trách chốt quy
 
 #### Phase 1 · Nền tảng
 
-**Đối chiếu ngày 2026-12-21.** Đã hoàn tất đủ **10/10 mục Phase 1** (`1.1`–`1.10`). Mục `1.2` đã được người phụ trách chốt quyết định **D1** (MVP dùng dữ liệu mẫu, nguồn chính thức chỉ để đối chiếu, chưa nhập catalog thật hay đồng bộ tài khoản, ghi nhận tại `docs/data-source.md`). Toàn bộ nền tảng Git sạch (`1.1`), PostgreSQL Docker Compose giữ dữ liệu (`1.3`), FastAPI + Health API + chuẩn lỗi JSON + Alembic (`1.4`–`1.7`), Next.js + trang trạng thái (`1.8`–`1.9`) và README dựng thư mục sạch trong `70.3s` (`1.10`) đều đã có bằng chứng kiểm chứng.
+**Đối chiếu ngày 2026-12-21.** Đã hoàn tất đủ **10/10 mục Phase 1** (`1.1`–`1.10`) và nghiệm thu E2E trình duyệt thật (`5/5` Playwright trên môi trường cô lập `a9e-e2e`). Mục `1.2` đã được người phụ trách chốt quyết định **D1** (MVP dùng dữ liệu mẫu, nguồn chính thức chỉ để đối chiếu, chưa nhập catalog thật hay đồng bộ tài khoản, ghi nhận tại `docs/data-source.md`). Toàn bộ nền tảng Git sạch (`1.1`), PostgreSQL Docker Compose giữ dữ liệu (`1.3`), FastAPI + Health API + chuẩn lỗi JSON + Alembic (`1.4`–`1.7`), Next.js + trang trạng thái (`1.8`–`1.9`) và README dựng thư mục sạch trong `70.3s` (`1.10`) đều đã có bằng chứng kiểm chứng.
 
 | Trạng thái | Mã | Mức | Công việc và file gợi ý | Phụ thuộc | Tiêu chí hoàn thành |
 |---|---|---|---|---|---|

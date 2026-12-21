@@ -6,7 +6,7 @@
 
 | Hạng mục | Trạng thái | Ghi chú |
 |---|---|---|
-| Frontend Next.js | Đã xác minh (2026-12-21) | `npm ci`, `8/8` test Node (`api.test.mjs`), `npm run lint`, `npm run build` và render sống HTTP 200 trên `127.0.0.1:3000` đều đạt trên thư mục clone sạch |
+| Frontend Next.js | Đã xác minh (2026-12-21) | `npm ci`, `8/8` test Node (`api.test.mjs`), `npm run lint`, `npm run build` và `5/5` Playwright E2E nghiệm thu Phase 1 (Chromium thật trên môi trường cô lập `a9e-e2e`) đều đạt |
 | Backend FastAPI | Đã xác minh (2026-12-21) | 15/15 test API, 6/6 test unit và 6/6 test tích hợp DB đạt (Health 200/503 tự phục hồi trên PostgreSQL thật, hợp đồng lỗi 1.6) |
 | PostgreSQL schema | Đã xác minh baseline (2026-12-21) | `alembic upgrade head` đạt revision gốc `3d165599b720`; chưa có bảng nghiệp vụ Phase 2 |
 | SQLAlchemy / Alembic | Đã xác minh (2026-12-21) | `test_database.py` (vòng đời session) và `test_migrations.py` (upgrade/downgrade/upgrade trên schema cô lập) đạt |
@@ -14,7 +14,69 @@
 | AI explanation | Chưa xác minh | Chưa triển khai (thuộc Phase 6) |
 | Official data adapter | Đã chốt D1 (2026-12-21): chưa triển khai có chủ đích | MVP dùng dữ liệu mẫu (`is_sample = true`); nguồn chính thức chỉ đối chiếu, không nhập catalog thật hay đồng bộ tài khoản và không giả định endpoint |
 | Docker | Đã xác minh (2026-12-21) | PostgreSQL 17 `healthy` trên `127.0.0.1:5432`, giữ dữ liệu qua `down`/`up` với volume `pgdata` và xóa sạch bằng `down -v` |
-| Automated tests | Đạt (2026-12-21) | Backend: `27/27` đạt (6 unit + 15 API + 6 tích hợp DB, 0 lỗi, 0 bỏ qua); Frontend Node: `8/8` đạt |
+| Automated tests | Đạt (2026-12-21) | Backend: `27/27` đạt (6 unit + 15 API + 6 tích hợp DB); Frontend Node: `8/8` đạt; Playwright E2E Phase 1: `5/5` đạt trên môi trường cô lập |
+
+## [2026-12-21] — Bộ kiểm thử E2E nghiệm thu Phase 1 bằng Playwright trên môi trường cô lập
+
+- **Phiên bản/Commit:** Chưa có tại thời điểm ghi; tra commit chứa mục nhật ký này trên nhánh `develop`.
+- **Trạng thái:** Hoàn thành
+- **Mức độ ảnh hưởng:** MEDIUM
+- **Phạm vi:** Frontend / Backend / Database / DevOps / Docs
+- **Loại thay đổi:** ADD / MODIFY / CONFIG
+
+### 1. Mục tiêu
+Bổ sung bộ kiểm thử End-to-End (E2E) nghiệm thu trọn luồng Phase 1 (`Next.js → FastAPI → PostgreSQL`) trên trình duyệt Chromium thật bằng Playwright, chạy trên môi trường test cô lập hoàn toàn khỏi stack phát triển cục bộ (`a9e-e2e`, cổng riêng `55432`/`18000`/`13000`, mật khẩu ngẫu nhiên trong bộ nhớ, tự dọn sạch volume khi kết thúc).
+
+### 2. Chi tiết thay đổi
+
+| Loại | File / Thành phần | Nội dung trước | Nội dung sau |
+|---|---|---|---|
+| CONFIG / MODIFY | `frontend/package.json`, `frontend/package-lock.json` | Chưa cài `@playwright/test` và chưa có script `test:e2e`. | Cài `@playwright/test` (`1.66.1`, devDependency, 0 vulnerabilities) theo phê duyệt của người phụ trách và thêm script `"test:e2e": "playwright test"`. |
+| ADD | `frontend/playwright.config.ts` | Chưa có cấu hình Playwright. | Cấu hình Playwright chạy tuần tự (`workers: 1`, `fullyParallel: false`, `retries: 0`, `timeout: 120s`) trên dự án `chromium` với `testDir: "./e2e"` và lưu trace khi lỗi. |
+| ADD | `frontend/e2e/phase1-health.spec.ts` | Chưa có bộ E2E nghiệm thu trình duyệt thật cho Phase 1. | Thêm 5 kịch bản E2E tuần tự trên môi trường cô lập (`a9e-e2e`, `POSTGRES_PORT=55432`, `BACKEND_PORT=18000`, `FRONTEND_PORT=13000`, `POSTGRES_PASSWORD` ngẫu nhiên): (1) hợp đồng `/api/v1/health` 200 + `/docs` + 404 JSON chuẩn `1.6`; (2) trang chủ khỏe mạnh và bấm `Kiểm tra lại` chứng minh `router.refresh()` không reload cứng; (3) tắt PostgreSQL không restart backend → 503 an toàn và bấm `Kiểm tra lại` cập nhật UI; (4) bật lại PostgreSQL giữ revision `3d165599b720` trong volume và tự phục hồi 200 + UI; (5) tắt FastAPI → bấm `Kiểm tra lại` không sập trang và báo PostgreSQL `Chưa xác định`. Tự dọn tiến trình và `docker compose -p a9e-e2e down -v` trong `afterAll`. |
+| CONFIG / MODIFY | `frontend/.gitignore`, `frontend/eslint.config.mjs` | Chưa loại trừ thư mục báo cáo/kết quả Playwright. | Thêm `/playwright-report/`, `/test-results/`, `/blob-report/` vào `frontend/.gitignore` và `playwright-report/**`, `test-results/**` vào `globalIgnores` của ESLint. |
+| MODIFY | `docs/endfield_ai_team_builder_v3.md` | Tổng quan Phase 1 chưa ghi nhận bộ E2E Playwright. | Bổ sung ghi nhận `5/5` Playwright E2E đạt trong phần tóm tắt Phase 1. |
+| MODIFY | `docs/learn.md` | Có 11 mục kiến thức. | Bổ sung mục 12 giải thích bản chất E2E Playwright, cô lập môi trường test, kiểm chứng soft refresh `router.refresh()` và so sánh cũ vs mới. |
+| MODIFY | `docs/update.md` | Bảng tổng quan chưa có E2E và mục mới nhất là `1.10`. | Cập nhật bảng tổng quan trạng thái dự án và thêm mục nhật ký này (không chỉnh sửa `docs/quy_tac.md`). |
+
+### 3. Tác động kỹ thuật
+- Frontend: Thêm devDependency `@playwright/test` và script `npm run test:e2e`; không sửa mã ứng dụng trong `frontend/src/`; `npm run lint`, `npm run build` và `8/8` test Node đạt.
+- Backend/API: Không sửa mã backend; bộ E2E gọi trực tiếp `uvicorn app.main:app` và `alembic upgrade head` từ `backend/.venv` trên cổng riêng `18000`.
+- Database/migration: Không sửa schema hay revision; dùng stack Compose riêng `a9e-e2e` (volume riêng `a9e-e2e_pgdata`, DB `endfield_e2e`) và xóa sạch bằng `docker compose -p a9e-e2e down -v` sau khi chạy.
+- Thuật toán/AI & Nguồn dữ liệu: Không ảnh hưởng.
+- Cấu hình/deployment: Bổ sung `frontend/playwright.config.ts`, cập nhật `frontend/.gitignore` và `frontend/eslint.config.mjs`; không tạo `.env`, không ghi mật khẩu vào file hay log.
+- Tương thích ngược: Hoàn toàn tương thích ngược; không ảnh hưởng môi trường dev mặc định (`a9e`, cổng `5432`/`8000`/`3000`).
+
+### 4. File bị ảnh hưởng
+- `frontend/package.json`
+- `frontend/package-lock.json`
+- `frontend/playwright.config.ts`
+- `frontend/e2e/phase1-health.spec.ts`
+- `frontend/.gitignore`
+- `frontend/eslint.config.mjs`
+- `docs/endfield_ai_team_builder_v3.md`
+- `docs/learn.md`
+- `docs/update.md`
+
+### 5. Kiểm thử và xác minh
+- `npm run lint` (trong `frontend/`): **đạt** (0 lỗi, 0 cảnh báo).
+- `npm run build` (trong `frontend/`): **đạt** (Next.js 16.5.3 Turbopack + TypeScript strict).
+- `node --test src/lib/api.test.mjs` (trong `frontend/`): **8 passed** (0 failed, 0 skipped; còn cảnh báo `MODULE_TYPELESS_PACKAGE_JSON` sẵn có).
+- `npm run test:e2e` (trong `frontend/`): **5 passed (31.4s)** trên Chromium thật (`phase1-health.spec.ts` 5/5 đạt).
+- Kiểm tra dọn dẹp môi trường cô lập: `docker volume ls --filter name=a9e-e2e` và `docker ps -a --filter name=a9e-e2e` đều trống hoàn toàn.
+- Hồi quy backend (`pytest -v tests/unit tests/api`): **21 passed in 1.29s** (0 failed, 0 skipped).
+- Nội dung chưa kiểm chứng trong lượt chạy lệnh riêng cuối: 6 test tích hợp DB Python trong `tests/integration/` (vừa chạy đạt 6/6 ở lượt kiểm tra Phase 1 ngay trước đó, không có thay đổi nào ở `backend/` hay `docker-compose.yml`).
+
+### 6. Rủi ro và lưu ý
+- Chạy `npm run test:e2e` yêu cầu Docker Desktop đang bật, đã có `backend/.venv` và đã cài trình duyệt Chromium (`npx playwright install chromium` khi dựng trên máy mới).
+- Các cổng test riêng mặc định là `55432` (PostgreSQL), `18000` (FastAPI) và `13000` (Next.js); có thể ghi đè qua `E2E_POSTGRES_PORT`, `E2E_BACKEND_PORT`, `E2E_FRONTEND_PORT` nếu trùng cổng cục bộ.
+
+### 7. Tài liệu học liên quan
+- `docs/quy_tac.md` — Giai đoạn 2 (Next.js App Router, `router.refresh()`) và Giai đoạn 10 (Docker & End-to-end testing).
+- `docs/learn.md` — Mục 12: Kiểm thử E2E nghiệm thu Phase 1 bằng Playwright trên môi trường cô lập.
+
+### 8. Việc còn lại
+- [ ] Phase 1 đã nghiệm thu trọn vẹn cả test tự động lẫn E2E trình duyệt thật; sẵn sàng chuyển sang `B.1` (`scripts/check_structure.py`) hoặc `2.1` (Phase 2 · Catalog) khi người phụ trách chọn.
 
 ## [2026-12-21] — Mục 1.10: README chạy môi trường trên thư mục sạch (NFR-08)
 
