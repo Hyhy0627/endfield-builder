@@ -94,7 +94,7 @@ Chỉ triển khai phần phụ thuộc sau khi người phụ trách chốt quy
 |---|---|---|---|---|---|
 | [x] 2026-12-21<br>rev `b4eb30e93ab3` + 4/4 test 2.1 + 36/36 BE | 2.1 | MVP | **Bảng phiên bản và nguồn**<br>`models/game_version.py, models/data_source.py, models/sync_run.py, migration` | 1.7 | Có game_versions (is_sample), data_sources, sync_runs. Upgrade/downgrade đạt. |
 | [x] 2026-12-21<br>rev `e165106788b4` + 4/4 test 2.2 + 40/40 BE + 5/5 E2E | 2.2 | MVP | **Bảng nhân vật theo phiên bản**<br>`models/operator.py, migration` | 2.1 | Operators (external_id duy nhất), operator_versions (duy nhất theo operator_id + game_version_id, availability). Test ràng buộc. |
-| [ ] | 2.3 | MVP | **Bảng bản địa hóa và chỉ số**<br>`models/operator_detail.py, migration` | 2.2 | Operator_localizations (duy nhất theo operator_version_id + locale), operator_stats (level >= 1). |
+| [x] 2026-12-23<br>rev `d41c1adf4844` + 5/5 test 2.3 + 45/45 BE + 5/5 E2E | 2.3 | MVP | **Bảng bản địa hóa và chỉ số**<br>`models/operator_detail.py, migration` | 2.2 | Operator_localizations (duy nhất theo operator_version_id + locale), operator_stats (level >= 1). |
 | [ ] | 2.4 | MVP | **Bảng kỹ năng và hiệu ứng**<br>`models/skill.py, migration` | 2.2, D2 | Skills, skill_effects có JSONB và text[] cho provides/requires. Chỉ mục GIN. Test ghi và đọc mảng thẻ. |
 | [ ] | 2.5 | MVP | **Bảng vũ khí và trang bị**<br>`models/weapon.py, models/gear.py, migration` | 2.1 | Weapons, weapon_effects, gear_sets, gear_items. Chấp nhận dữ liệu rỗng. |
 

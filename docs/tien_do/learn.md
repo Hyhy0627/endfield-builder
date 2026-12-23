@@ -549,3 +549,15 @@ Trong `beforeAll`, Playwright dùng Python của backend để gọi `ScriptDire
 Nếu chỉ lấy kỳ vọng từ DB trước khi dừng, một DB giữ nguyên revision lỗi thời vẫn có thể qua test. Dùng hai nguồn độc lập tránh được trường hợp đó. Đổi lại, bộ test khởi động thêm một tiến trình Python và yêu cầu đúng một head. Phép so sánh revision không xác minh từng cột hoặc ràng buộc.
 
 **Tự kiểm tra.** Chạy `.\.venv\Scripts\python.exe -m alembic heads` tại `backend/` rồi chạy `npm run test:e2e` tại `frontend/`. Dự đoán kết quả ca 4 nếu bảng phiên bản bị trống sau khi bật lại DB. Xem [nguyên tắc so sánh trước và sau](../chung/quy_tac.md#p1-2-nguyen-tac).
+
+## 15. Mục 2.3 — Tách bản dịch và chỉ số theo phiên bản (2026-12-23)
+
+**Kiến thức nền.** Xem giai đoạn 5 và 6 trong [quy tắc học tập](../chung/quy_tac.md). Khóa chính UUID nhận diện một dòng. Khóa ngoại kiểm tra dòng cha có tồn tại. Hai dòng có UUID khác nhau vẫn có thể mô tả cùng một cấp, nên cần thêm khóa duy nhất theo cặp cột nghiệp vụ.
+
+**Trước và sau.** Ở 2.2, mỗi dòng operator_versions xác định nhân vật, phiên bản game và nguồn. Nếu đặt cả locale lẫn level lên cùng một dòng chi tiết, hai ngôn ngữ và ba cấp sẽ cần sáu dòng lặp lại tên và chỉ số. Ở 2.3, [operator_detail.py](../../backend/app/models/operator_detail.py) tách hai quan hệ một-nhiều. Cùng ví dụ chỉ cần hai bản dịch và ba dòng chỉ số. Khi đọc đồng thời hai bảng cần lọc đúng locale và level để tránh nhân số dòng khi JOIN.
+
+**Luồng ghi.** Lấy id của operator_versions rồi gán vào operator_version_id ở bảng con. PostgreSQL từ chối khóa cha không tồn tại và chặn xóa cha còn chi tiết bằng RESTRICT. UNIQUE ghép id này với locale hoặc level nên các phiên bản khác vẫn dùng lại được cùng ngôn ngữ và cấp. Ràng buộc ở DB bảo vệ cả khi hai giao dịch ghi đồng thời. CHECK level >= 1 loại cấp 0 và cấp âm, còn NOT NULL ngăn bỏ trống cấp vì CHECK riêng lẻ có thể chấp nhận NULL.
+
+**Ánh xạ.** Python dành riêng từ def nên thuộc tính defense ánh xạ tới cột "def". NUMERIC giữ phần thập phân qua Decimal. NULL phân biệt chỉ số chưa biết với số 0. JSONB lưu phần mở rộng, chưa kiểm tra cấu trúc từng khóa. Chỉ mục (locale, name) hỗ trợ tra cứu theo ngôn ngữ và tên, đổi lại mỗi lần ghi phải cập nhật thêm chỉ mục. Chưa đo hiệu năng. Locale được so sánh theo giá trị lưu, chưa chuẩn hóa chữ hoa và chữ thường.
+
+**Tự kiểm tra.** Tại backend chạy `.\.venv\Scripts\python.exe -m pytest tests/integration/test_operator_details.py -v`. Đọc tên constraint trong từng lỗi dự kiến. Thử giải thích vì sao đổi tên hiển thị vẫn bị chặn khi trùng locale, còn đổi phiên bản thì hợp lệ. Đối chiếu migration d41c1adf4844 với model và dự đoán bảng nào còn lại sau khi hạ về e165106788b4.

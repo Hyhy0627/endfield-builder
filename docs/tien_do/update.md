@@ -11,13 +11,58 @@ Xem [quy chuẩn ghi nhật ký](../chung/quy_tac.md#phan-2-nhat-ky) và [tiến
 | Kiểm tra cấu trúc B.1 | Đạt (2026-12-21) | Script chạy tay đạt trên repo, 5/5 test thư mục mẫu. Tổng backend sau B.1 đạt 32/32, gồm 27 test Phase 1 bên dưới. |
 | Frontend Next.js | Đã xác minh (2026-12-21) | `npm ci`, `8/8` test Node (`api.test.mjs`), `npm run lint`, `npm run build` và `5/5` Playwright E2E nghiệm thu Phase 1 (Chromium thật trên môi trường cô lập `a9e-e2e`) đều đạt |
 | Backend FastAPI | Đã xác minh (2026-12-21) | 15/15 test API, 6/6 test unit và 6/6 test tích hợp DB đạt (Health 200/503 tự phục hồi trên PostgreSQL thật, hợp đồng lỗi 1.6) |
-| PostgreSQL schema | Đã xác minh Phase 2.2 (2026-12-21) | `alembic upgrade head` đạt revision `e165106788b4` với 5 bảng `game_versions`, `data_sources`, `sync_runs`, `operators`, `operator_versions` (UUID PK, FK `RESTRICT`, index FK & bộ lọc theo phiên bản, CHECK & UNIQUE); `alembic check` sạch |
-| SQLAlchemy / Alembic | Đã xác minh (2026-12-21) | `test_database.py`, `test_migrations.py` (`e165106788b4` upgrade/downgrade/upgrade trên schema cô lập), `test_version_source_models.py` (4/4) và `test_operator_models.py` (4/4) đạt |
+| PostgreSQL schema | Đạt 2.3 (2026-12-23) | 7 bảng catalog trên PostgreSQL 17 cô lập, head `d41c1adf4844`, alembic check sạch |
+| SQLAlchemy / Alembic | Đạt (2026-12-23) | Nâng, hạ và nâng lại đạt. 5/5 ca bản dịch và chỉ số đạt |
 | Team scoring engine | Chưa xác minh | Chưa triển khai (thuộc Phase 4) |
 | AI explanation | Chưa xác minh | Chưa triển khai (thuộc Phase 6) |
 | Official data adapter | Đã chốt D1 (2026-12-21): chưa triển khai có chủ đích | MVP dùng dữ liệu mẫu (`is_sample = true`); nguồn chính thức chỉ đối chiếu, không nhập catalog thật hay đồng bộ tài khoản và không giả định endpoint |
 | Docker | Đã xác minh (2026-12-21) | PostgreSQL 17 `healthy` trên `127.0.0.1:5432`, giữ dữ liệu qua `down`/`up` với volume `pgdata` và xóa sạch bằng `down -v` |
-| Automated tests | Đạt (2026-12-21) | Backend 40/40 (11 unit + 15 API + 14 tích hợp DB), Node 8/8, E2E Chromium 5/5 với head động sau 2.2, cấu trúc B.1 đạt |
+| Automated tests | Đạt (2026-12-23) | Backend 45/45, Node 8/8, Chromium 5/5, lint, build và B.1 đạt |
+
+## [2026-12-23] — Mục 2.3 Bản địa hóa và chỉ số nhân vật
+
+- **Phiên bản/Commit** Chưa có, chờ duyệt.
+- **Trạng thái** Hoàn thành kiểm thử trên PostgreSQL 17 cô lập.
+- **Mức độ ảnh hưởng** MEDIUM
+- **Phạm vi** Backend, database và kiểm thử catalog.
+
+### 1. Mục tiêu
+Lưu tên theo ngôn ngữ và chỉ số theo cấp, giữ nguyên lịch sử của từng phiên bản. Người phụ trách đã chọn chặn trùng cấp trong cùng phiên bản nhân vật.
+
+### 2. Chi tiết thay đổi
+
+| Loại | File | Trước | Sau |
+|---|---|---|---|
+| ADD | backend/app/models/operator_detail.py | Chưa có | OperatorLocalization và OperatorStat |
+| MODIFY | backend/app/models/__init__.py | 5 model | Đăng ký thêm hai model cho Alembic |
+| ADD | backend/alembic/versions/d41c1adf4844_add_operator_details.py | Head e165106788b4 | Tạo hai bảng và ràng buộc |
+| ADD | backend/tests/integration/test_operator_details.py | Chưa kiểm tra chi tiết | 5 ca trên schema riêng |
+| MODIFY | docs/tien_do/backlog_chuc_nang.md | 2.3 mở | Ghi kết quả nghiệm thu |
+| MODIFY | docs/tien_do/learn.md | Đến bài 14 | Thêm bài 15 |
+| MODIFY | docs/tien_do/update.md | Tổng quan 2.2 | Cập nhật tổng quan và ghi mục này |
+
+### 3. Tác động kỹ thuật
+- Cả hai bảng mới có id UUID khóa chính, operator_version_id UUID tham chiếu operator_versions.id với RESTRICT và created_at TIMESTAMPTZ. Phiên bản game và nguồn lấy qua bảng cha.
+- operator_localizations có locale, name và description kiểu TEXT. Hai trường đầu bắt buộc và kiểm tra không rỗng sau btrim. UNIQUE (operator_version_id, locale), thêm index (locale, name).
+- operator_stats có level INTEGER bắt buộc từ 1, UNIQUE (operator_version_id, level), hp, atk, def kiểu NUMERIC và extra JSONB tùy chọn. Mỗi UNIQUE tạo chỉ mục tương ứng.
+- Nâng cấp thêm bảng trống, giữ dữ liệu cũ. Backend nạp metadata mới. Không đổi frontend, API, thuật toán, AI, nguồn nhập hoặc cấu hình. Triển khai cần chạy alembic upgrade head.
+
+### 4. File bị ảnh hưởng
+Bảy đường dẫn ở bảng mục 2. Không di chuyển hoặc xóa file.
+
+### 5. Kiểm thử và xác minh
+- Trước thay đổi 40/40 backend. Sau thay đổi pytest tests/integration/test_operator_details.py -q đạt 5/5 và pytest -q đạt 45/45, gồm nâng, hạ, nâng lại.
+- alembic upgrade head và current xác nhận d41c1adf4844. alembic check không phát hiện chênh lệch. Docker Desktop ban đầu chưa chạy, đã khởi động và dùng DB tạm riêng.
+- scripts/check_structure.py đạt. Node api.test.mjs đạt 8/8, npm run lint và build đạt, npm run test:e2e đạt 5/5 Chromium. Không có test bị bỏ qua. Chưa đo hiệu năng chỉ mục hoặc dựng lại clone sạch.
+
+### 6. Rủi ro và lưu ý
+Downgrade về e165106788b4 xóa hai bảng con. Sao lưu trước khi hạ nếu đã nhập dữ liệu. Chưa áp dụng lên DB dev.
+
+### 7. Tài liệu học liên quan
+[Giai đoạn 5 và 6](../chung/quy_tac.md) và [bài 15](learn.md#15-mục-23--tách-bản-dịch-và-chỉ-số-theo-phiên-bản-2026-12-23).
+
+### 8. Việc còn lại
+- [ ] Duyệt nội dung commit trước khi commit và push.
 
 ## [2026-12-21] — Mục 2.2: Bảng nhân vật theo phiên bản (operators, operator_versions)
 
